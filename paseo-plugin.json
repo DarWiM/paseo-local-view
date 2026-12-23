@@ -1,0 +1,9 @@
+{
+  "id": "local-view",
+  "name": "Local View",
+  "description": "Open HTML files, images and localhost pages from your computer inside the Paseo app on your phone.",
+  "translations": {
+    "ko": { "description": "PC에 있는 HTML 파일, 이미지, localhost 페이지를 폰의 Paseo 앱 안에서 바로 엽니다." }
+  },
+  "requirements": { "paseo": ">=0.21.5" }
+}
