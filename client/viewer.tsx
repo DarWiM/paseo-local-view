@@ -61,11 +61,11 @@ function PageView({ target, agentId, theme, subscribe }: { target: string; agent
 	const current = useRef(target);
 
 	const hangUp = useCallback(() => { for (const handle of channels.current.values()) handle(); channels.current.clear(); }, []);
-	const load = useCallback(async (to: string, step: "new" | "replace" | "back" = "replace") => {
+	const load = useCallback(async (to: string, step: "new" | "replace" | "back" = "replace", form?: { type: string; body: string }) => {
 		const mine = ++turn.current, from = current.current;
 		setBusy(true); setFailure(null); setAddress(to);
 		try {
-			const got = await read({ target: to, agentId, session: session.current });
+			const got = await read({ target: to, agentId, session: session.current, form });
 			let html = got.text;
 			for (let next = got.more; next;) { const part = await rest({ more: next }); html += part.text; next = part.more; }
 			if (mine !== turn.current) return;
@@ -99,7 +99,7 @@ function PageView({ target, agentId, theme, subscribe }: { target: string; agent
 		switch (m.op) {
 			case "fetch": return answer(get({ session: page.session, ...m.data }));
 			case "more": return answer(rest(m.data));
-			case "go": return void load(m.data.url, m.data.replace ? "replace" : "new");
+			case "go": return void load(m.data.url, m.data.replace ? "replace" : "new", m.data.form);
 			case "at": current.current = m.data.url; return setAddress(m.data.url);
 			case "back": return back();
 			case "outside": return void Linking.openURL(m.data).catch(() => {});

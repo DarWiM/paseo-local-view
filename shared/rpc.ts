@@ -10,6 +10,8 @@ export const openPage = defineRpc({
 		target: z.string().trim().min(1).max(4000),
 		agentId: z.string().max(200).optional(),
 		session: z.string().max(100).optional(),
+		// What a form on the page before sends. Its answer is the next page.
+		form: z.object({ type: z.string().max(300), body: z.string() }).optional(),
 	}),
 	output: z.object({
 		session: z.string(), url: z.string(), title: z.string(), ...piece,

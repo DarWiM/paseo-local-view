@@ -225,7 +225,9 @@ W.addEventListener("submit", function (e) {
 	if (!url) return;
 	if ((by && by.getAttribute("formmethod") || f.method || "get").toLowerCase() === "get") { url.search = new URLSearchParams(data).toString(); return go(url.href); }
 	var body = /multipart/i.test(f.enctype) ? data : new URLSearchParams(data);
-	W.fetch(url.href, { method: "POST", body: body }).then(function (r) { go(r.url || url.href); }).catch(function (x) { report(x.message); });
+	if (!/^https?:$/.test(url.protocol) || !isLocal(url)) return report("This form sends to " + url.host + ", which this viewer does not open.");
+	var made = new Response(body);
+	made.arrayBuffer().then(function (b) { post({ op: "go", data: { url: url.href, form: { type: made.headers.get("content-type") || "", body: base64(new Uint8Array(b)) } } }); }).catch(function (x) { report(x.message); });
 });
 
 // ---- pictures, media, and scripts or styles added later ----

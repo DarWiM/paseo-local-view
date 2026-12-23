@@ -46,7 +46,7 @@ export default function contribute(server: PluginServerContext) {
 	};
 	const folderOf = async (paseo: PluginHandlerContext["paseo"], agentId?: string) => agentId ? (await paseo.agents.ref(agentId).refresh())?.agent.cwd ?? null : null;
 
-	server.handle(openPage, async ({ target, agentId, session: known }, { paseo }) => {
+	server.handle(openPage, async ({ target, agentId, session: known, form }, { paseo }) => {
 		let session = known ? sessions.get(known) : undefined;
 		let address: string;
 		const web = loopback(target);
@@ -68,7 +68,8 @@ export default function contribute(server: PluginServerContext) {
 		session ??= { id: randomUUID(), roots: [], home: null, cookies: new Map(), blocked, used: Date.now() };
 		session.used = Date.now();
 		sessions.set(session.id, session);
-		const answer = await readUrl(session, address, null, { headers: { accept: "text/html,application/xhtml+xml,*/*;q=0.8" } });
+		const answer = await readUrl(session, address, null, { headers: { accept: "text/html,application/xhtml+xml,*/*;q=0.8", ...(form ? { "content-type": form.type } : {}) },
+			...(form ? { method: "POST", body: Buffer.from(form.body, "base64") } : {}) });
 		if (address.startsWith(FILE_ORIGIN) && answer.status !== 200) throw new Error(answer.statusText);
 		const page = await buildPage(session, answer);
 		const hash = new URL(address).hash;
