@@ -10,7 +10,7 @@ PC에 있는 HTML 파일, 이미지, localhost 페이지를 폰의 Paseo 앱 안
 
 ## 설치
 
-PC에서 `paseo plugin install <폴더>`를 실행한 뒤, 폰의 설정 > 플러그인 > Local View에서 **이 기기에서 허용**을 한 번 누릅니다.
+PC에서 `paseo plugin add git:june-oh/paseo-local-view`를 실행한 뒤, 폰의 설정 > 플러그인 > Local View에서 **이 기기에서 허용**을 한 번 누릅니다.
 
 ## 한계
 

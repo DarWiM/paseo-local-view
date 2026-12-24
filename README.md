@@ -14,7 +14,7 @@ Links inside a page work. The warning sign shows the errors of the page.
 
 ## Install
 
-Run `paseo plugin install <folder>` on the computer. Then open Settings > Plugins > Local View on the phone and tap **Allow on this device**. Each phone needs this one time.
+Run `paseo plugin add git:june-oh/paseo-local-view` on the computer. Then open Settings > Plugins > Local View on the phone and tap **Allow on this device**. Each phone needs this one time.
 
 ## Limits
 
