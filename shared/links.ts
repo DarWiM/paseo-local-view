@@ -47,7 +47,9 @@ export function findLinks(text: string): Found[] {
 export function cleanPath(raw: string): string | null {
 	let path = raw.trim();
 	if (/^(?:file|sandbox):/i.test(path)) path = path.replace(/^file:\/\/(?:localhost)?|^sandbox:/i, "");
-	else if (/^[a-z][a-z0-9+.-]+:/i.test(path) || path.startsWith("//")) return null;
+	else if (/^[a-z][a-z0-9+.-]+:/i.test(path)) return null;
 	if (/%[0-9a-f]{2}/i.test(path)) try { path = decodeURIComponent(path); } catch { /* A literal percent sign. */ }
-	return path.replace(/^\/(?=[A-Za-z]:[\\/])/, "") || null;
+	path = path.replace(/^\/(?=[A-Za-z]:[\\/])/, "");
+	// Windows would sign in to the server that such a path names.
+	return /^[\\/]{2}/.test(path) ? null : path || null;
 }

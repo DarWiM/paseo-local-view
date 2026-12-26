@@ -7,7 +7,7 @@ import { Viewer } from "./client/viewer";
 export default function contribute(client: PluginClientContext) {
 	const title = messages.message("title");
 	const View = (props: PluginScreenProps) => <Viewer {...props} subscribe={client.subscribe.bind(client)} />;
-	const Panel = (props: PluginFilePanelProps) => <Viewer {...props} params={{ u: props.params.path }} subscribe={client.subscribe.bind(client)} />;
+	const Panel = (props: PluginFilePanelProps) => <Viewer {...props} params={{ u: props.file.path }} subscribe={client.subscribe.bind(client)} />;
 	const stops = [
 		client.addScreen({ id: "view", title: params => params.t || title, Component: View }),
 		catchTaps(url => client.openScreen({ screenId: "view", params: { u: url } })),

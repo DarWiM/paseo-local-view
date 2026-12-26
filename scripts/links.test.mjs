@@ -23,4 +23,5 @@ test("paths lose their file scheme and escapes", () => {
 	assert.equal(cleanPath("file:///F:/a%20b/%EC%8B%9C%EC%95%88.html"), "F:/a b/시안.html");
 	assert.equal(cleanPath("/F:/x.html"), "F:/x.html");
 	assert.equal(cleanPath("https://x.com/a.html"), null);
+	for (const other of ["\\\\pc\\share\\a.html", "//pc/share/a.html", "file://///pc/a.html", "%5C%5Cpc%5Ca.html"]) assert.equal(cleanPath(other), null, other);
 });
