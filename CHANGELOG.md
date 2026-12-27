@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Serve the same tour through a pinned jsDelivr URL so browsers and the registry receive video/mp4.
+
 ## 0.2.1
 
 - Add a 23-second tour to the plugin gallery and both READMEs. The cover now identifies Lobi as a plugin for Paseo.

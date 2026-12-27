@@ -4,7 +4,7 @@
 
 PC에 있는 보고서를 읽고 동영상을 보거나 개발 중인 localhost 앱을 폰에서 열어 보세요. Lobi는 기존 Paseo 연결을 사용하므로 파일을 따로 올릴 필요가 없습니다.
 
-[23초 소개 영상](https://github.com/june-oh/paseo-local-view/releases/download/v0.2.1/Lobi.mp4) · [English](README.md) · [설치](#설치) · [전체 화면](#폰에서-전체-화면으로-보기) · [변경 기록](CHANGELOG.md)
+[23초 소개 영상](https://cdn.jsdelivr.net/gh/june-oh/paseo-local-view@bea296139420893f5730fd2f9818372fb36d345f/Lobi.mp4) · [English](README.md) · [설치](#설치) · [전체 화면](#폰에서-전체-화면으로-보기) · [변경 기록](CHANGELOG.md)
 
 ## 설치
 
