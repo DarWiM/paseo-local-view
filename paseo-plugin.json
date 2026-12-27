@@ -1,9 +1,19 @@
 {
   "id": "local-view",
-  "name": "Local View",
-  "description": "Open HTML files, images and localhost pages from your computer inside the Paseo app on your phone.",
+  "name": "Lobi",
+  "description": "View HTML files, PDFs, images, videos and localhost pages from your computer full screen on your phone.",
   "translations": {
-    "ko": { "description": "PC에 있는 HTML 파일, 이미지, localhost 페이지를 폰의 Paseo 앱 안에서 바로 엽니다." }
+    "ko": {
+      "description": "PC의 HTML 파일, PDF, 이미지, 동영상, localhost 페이지를 폰에서 전체 화면으로 보세요."
+    }
   },
-  "requirements": { "paseo": ">=0.21.5" }
+  "requirements": {
+    "paseo": ">=0.21.5"
+  },
+  "icon": "assets/icon.png",
+  "media": [
+    "assets/hero.png",
+    "assets/full-screen.png",
+    "assets/media.png"
+  ]
 }

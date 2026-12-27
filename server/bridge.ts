@@ -8,6 +8,12 @@
 // Changed here: rewritten more briefly on EventTarget, large answers in pieces, a stand-in for
 // `location` and history, hash links, and module scripts loaded in the page with ES Module Shims
 // (Portal inlines them on the host as data URLs, which the frame's CSP does not run).
+
+// `location` used as a whole, where only the page's address can be meant: new URL(location),
+// new URL("?a", location), String(location) and ${location} in a template. A plain name elsewhere may be
+// a parameter, so it stays. page.ts uses the same rule for classic scripts.
+export const WHOLE = /(\bnew\s+(?:\w+\.)?URL\(\s*|\bString\(\s*|\$\{\s*|\bnew\s+(?:\w+\.)?URL\((?:[^()]|\([^()]*\)){1,300}?,\s*)location(?=\s*[,)}])/g;
+
 const SCRIPT = String.raw`
 var calls = new Map(), channels = new Map(), count = 0, W = window, D = document;
 var here = new URL(PAGE), nativeFetch = W.fetch && W.fetch.bind(W);
@@ -25,7 +31,7 @@ function base64(u8) { var s = ""; for (var i = 0; i < u8.length; i += 32768) s +
 function isLocal(u) { return u.origin === here.origin || /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1?\]|[a-z0-9-]+\.localhost)$/i.test(u.hostname); }
 // In the frame a page's own idea of its address can be "about:srcdoc", "null" or empty.
 function resolve(raw, from) {
-	var s = String(raw && raw.url || raw).trim().replace(/^null(?=[\/?#])/, "").replace(/^about:(\/\/)?(?=\/)/, "").replace(/^(https?|wss?):\/\/\/+/, "/").replace(/^about:srcdoc(?=[?#]|$)/, here.href.split("#")[0]);
+	var s = String(raw && raw.url || raw).trim().replace(/^null(?=[\/?#])/, "").replace(/^about:(\/\/)?(?=\/)/, "").replace(/^(https?|wss?):\/\/\/+/, "/").replace(/^about:srcdoc(?:(?=(\?))|(?=#|$))/, function (_, query) { return query ? here.origin + here.pathname : here.href.split("#")[0]; });
 	try { return new URL(s, from || (BASE === PAGE ? here.href : BASE)); } catch (e) { return null; }
 }
 function request(url, init) {
@@ -35,14 +41,61 @@ function request(url, init) {
 		return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer().then(function (b) { r.bytes = new Uint8Array(b); return r; });
 	});
 }
-var got = new Map();
-function blobUrl(url) {
-	if (!got.has(url.href)) got.set(url.href, request(url, {}).then(function (r) {
-		if (r.status < 200 || r.status > 299) throw new Error(r.status + " " + url.href);
-		return URL.createObjectURL(new Blob([r.bytes], { type: r.headers["content-type"] || "" }));
-	}));
-	return got.get(url.href);
+// Pictures and media share one connection with the chat, and each request has a time limit. All at once,
+// the later ones run out of time. So a few go at a time, the ones on the screen first.
+var got = new Map(), blobs = new Map(), line = [], busy = 0, LANES = 3, WAITS = [1000, 3000];
+function onScreen(el) {
+	if (!el || !el.isConnected || !el.getClientRects().length) return false;
+	var r = el.getBoundingClientRect();
+	return r.bottom >= 0 && r.top <= W.innerHeight && r.right >= 0 && r.left <= W.innerWidth;
 }
+function next() {
+	while (busy < LANES && line.length) {
+		var at = line.findIndex(function (job) { return job.els.some(onScreen); });
+		var job = line.splice(at < 0 ? 0 : at, 1)[0];
+		busy++;
+		job.run().finally(function () { busy--; next(); });
+	}
+}
+function blobUrl(url, el) {
+	var job = got.get(url.href);
+	if (job) { if (el) job.els.push(el); return job.done; }
+	job = { els: el ? [el] : [] };
+	got.set(url.href, job);
+	job.done = new Promise(function (ok, no) {
+		var tries = 0;
+		job.run = function () {
+			return request(url, {}).then(function (r) {
+				if (r.status < 200 || r.status > 299) { tries = WAITS.length; throw new Error(r.status + " " + r.statusText); }
+				var blob = new Blob([r.bytes], { type: r.headers["content-type"] || "" }), made = URL.createObjectURL(blob);
+				blobs.set(made, blob); job.els = [];
+				ok(made);
+			}).catch(function (e) {
+				if (tries < WAITS.length) return void setTimeout(function () { line.push(job); next(); }, WAITS[tries++]);
+				// Forget it, so that the page can ask again.
+				got.delete(url.href); job.els = [];
+				report("Not loaded: " + url.pathname.split("/").pop() + " (" + (e && e.message || e) + ")");
+				no(e);
+			});
+		};
+	});
+	line.push(job); next();
+	return job.done;
+}
+// A picture that arrived but does not show as a blob gets one more chance as a data URL.
+W.addEventListener("error", function (e) {
+	var el = e.target, src = el && el.tagName === "IMG" && el.currentSrc || "", blob = blobs.get(src.split("#")[0]);
+	if (!blob || el.__data === src) return;
+	el.__data = src;
+	e.stopImmediatePropagation();
+	var from = el.__from, name = String(from).split(/[?#]/)[0].split("/").pop(), reader = new FileReader();
+	reader.onload = function () {
+		if (el.__from !== from) return;
+		el.addEventListener("error", function () { report("Not a picture this phone can show: " + name); }, { once: true });
+		setters.IMG.set.call(el, reader.result);
+	};
+	reader.readAsDataURL(blob);
+}, true);
 
 // ---- errors, for the viewer's own list ----
 function report(text) { post({ op: "error", data: String(text).slice(0, 600) }); }
@@ -150,10 +203,42 @@ class Source extends Channel {
 ["CONNECTING", "OPEN", "CLOSING", "CLOSED"].forEach(function (k, i) { Socket[k] = Socket.prototype[k] = i; });
 ["CONNECTING", "OPEN", "CLOSED"].forEach(function (k, i) { Source[k] = Source.prototype[k] = i; });
 W.WebSocket = Socket; W.EventSource = Source;
+// A native modal owns a separate WebView. Keep ordinary form edits and scroll
+// coordinates in memory on this device. Skip sensitive fields and file pickers.
+function viewFields() {
+	return Array.from(D.querySelectorAll("input,textarea,select")).filter(function (el) {
+		return /^(text|search|url|email|tel|number|date|time|range|color|checkbox|radio|textarea|select-one|select-multiple)$/.test(el.type)
+			&& !/off|password|one-time-code|cc-/i.test(el.autocomplete || "") && el.form?.autocomplete !== "off";
+	}).slice(0, 200);
+}
+function captureView() {
+	var left = 64000;
+	var fields = viewFields().map(function (el) {
+		var value = el.value;
+		if ((left -= value.length) < 0) return null;
+		return { id: el.id, name: el.name, type: el.type, value: value, checked: el.checked,
+			selected: el.type === "select-multiple" ? Array.from(el.selectedOptions, function (o) { return o.index; }) : null };
+	});
+	post({ op: "viewState", data: { x: W.scrollX, y: W.scrollY, fields: fields } });
+}
+function restoreView(state) {
+	if (!state || !Array.isArray(state.fields)) return;
+	viewFields().forEach(function (el, index) {
+		var f = state.fields[index];
+		if (!f || f.id !== el.id || f.name !== el.name || f.type !== el.type) return;
+		if (/^(checkbox|radio)$/.test(el.type)) el.checked = f.checked;
+		else if (f.selected) Array.from(el.options).forEach(function (o) { o.selected = f.selected.includes(o.index); });
+		else el.value = f.value;
+	});
+	W.requestAnimationFrame(function () { W.scrollTo(state.x, state.y); });
+}
+W.addEventListener("load", function () { post({ op: "viewReady" }); }, { once: true });
 W.addEventListener("message", function (e) {
 	var m = e.data;
 	if (!m || m.localView !== 1) return;
 	e.stopImmediatePropagation();
+	if (m.op === "captureView") return captureView();
+	if (m.op === "restoreView") return restoreView(m.data);
 	if (m.op === "live") { var c = channels.get(m.id); if (c) c._on(m.event); return; }
 	var w = calls.get(m.id);
 	if (w) { calls.delete(m.id); if (m.error) w.no(new Error(m.error)); else w.ok(m.data); }
@@ -242,24 +327,72 @@ function lend(el, name, raw, d) {
 	var url = resolve(raw);
 	if (!url || !/^https?:$/.test(url.protocol) || !isLocal(url)) { el.__from = null; return false; }
 	el.__from = url.href;
-	blobUrl(url).then(function (b) { if (el.__from === url.href) d.set.call(el, b + url.hash); }, function () { el.dispatchEvent(new Event("error")); });
+	blobUrl(url, el).then(function (b) { if (el.__from === url.href) d.set.call(el, b + url.hash); }, function () { el.dispatchEvent(new Event("error")); });
 	return true;
 }
 var setters = { IMG: swapUrl(W.HTMLImageElement.prototype, "src"), SOURCE: swapUrl(W.HTMLSourceElement.prototype, "src"), VIDEO: swapUrl(W.HTMLMediaElement.prototype, "src"), SCRIPT: swapUrl(W.HTMLScriptElement.prototype, "src") };
 setters.AUDIO = setters.VIDEO;
+// Observe parser-created images. A script assigning .src still loads immediately.
+var waitingImages = new Set(), loadingImages = 0;
+function loadNear() {
+	while (loadingImages < LANES && waitingImages.size) {
+		var el = waitingImages.values().next().value;
+		waitingImages.delete(el);
+		if (!el.isConnected || el.__near) continue;
+		// A previously unsized image can push the rest of the gallery offscreen.
+		var box = el.getBoundingClientRect();
+		if (box.top > W.innerHeight + 420 || box.bottom < -420) continue;
+		near.unobserve(el);
+		el.__near = true;
+		loadingImages++;
+		watchImage(el);
+		fix(el);
+	}
+}
+function watchImage(el) {
+	var timer = setTimeout(finish,30000);
+	function finish() {
+		clearTimeout(timer);
+		el.removeEventListener("load",finish);
+		el.removeEventListener("error",finish);
+		loadingImages--;
+		W.requestAnimationFrame(loadNear);
+	}
+	el.addEventListener("load",finish);
+	el.addEventListener("error",finish);
+}
+var near = W.IntersectionObserver && new IntersectionObserver(function (entries) {
+	entries.forEach(function (e) {
+		if (e.isIntersecting) waitingImages.add(e.target); else waitingImages.delete(e.target);
+	});
+	loadNear();
+}, { rootMargin: "420px 0px" });
 function fix(el) {
 	var tag = el.tagName, set = el.getAttribute("srcset");
+	if (tag === "IMG") {
+		var deferred = el.getAttribute("data-lobi-src"), original = el.getAttribute("src");
+		if (near && !el.__near && !el.__from && el.loading !== "eager" &&
+			(deferred || (original && !/^(data|blob):/i.test(original) && isLocal(resolve(original) || {})))) {
+			near.observe(el);
+			return;
+		}
+		if (deferred) {
+			el.removeAttribute("data-lobi-src");
+			if (!original) el.src = deferred;
+			return;
+		}
+	}
 	if (set && !el.__set) {
 		// The sharpest candidate is enough. Each one would cost a separate transfer.
 		el.__set = true;
 		var best = set.split(/,\s+|,(?=\S+\s+[\d.]+[wx])/).map(function (s) { var p = s.trim().split(/\s+/); return [p[0], parseFloat(p[1]) || 1]; }).sort(function (a, b) { return b[1] - a[1]; })[0];
 		var u = best && resolve(best[0]);
-		if (u && isLocal(u)) { el.removeAttribute("srcset"); if (tag === "IMG") { if (!el.getAttribute("src")) el.src = u.href; } else blobUrl(u).then(function (b) { el.srcset = b; }, function () {}); }
+		if (u && isLocal(u)) { el.removeAttribute("srcset"); if (tag === "IMG") { if (!el.getAttribute("src")) el.src = u.href; } else blobUrl(u, el).then(function (b) { el.srcset = b; }, function () {}); }
 	}
 	var src = el.getAttribute("src");
-	if (src && setters[tag] && tag !== "SCRIPT" && !/^(data|blob):/i.test(src)) { if (el.__from !== (resolve(src) || {}).href) { if (lend(el, "src", src, setters[tag])) { if (tag === "SOURCE" && el.parentNode && el.parentNode.load) blobUrl(resolve(src)).then(function () { el.parentNode.load(); }, function () {}); } } }
-	if (tag === "VIDEO" && el.getAttribute("poster") && !/^(data|blob):/.test(el.getAttribute("poster"))) { var p = resolve(el.getAttribute("poster")); if (p && isLocal(p)) blobUrl(p).then(function (b) { el.poster = b; }, function () {}); }
-	if (tag.toLowerCase() === "image") { var h = el.getAttribute("href") || el.getAttribute("xlink:href"); if (h && !/^(data|blob|#)/.test(h)) { var i = resolve(h); if (i && isLocal(i)) blobUrl(i).then(function (b) { el.setAttribute("href", b); }, function () {}); } }
+	if (src && setters[tag] && tag !== "SCRIPT" && !/^(data|blob):/i.test(src)) { if (el.__from !== (resolve(src) || {}).href) { if (lend(el, "src", src, setters[tag])) { if (tag === "SOURCE" && el.parentNode && el.parentNode.load) blobUrl(resolve(src), el).then(function () { el.parentNode.load(); }, function () {}); } } }
+	if (tag === "VIDEO" && el.getAttribute("poster") && !/^(data|blob):/.test(el.getAttribute("poster"))) { var p = resolve(el.getAttribute("poster")); if (p && isLocal(p)) blobUrl(p, el).then(function (b) { el.poster = b; }, function () {}); }
+	if (tag.toLowerCase() === "image") { var h = el.getAttribute("href") || el.getAttribute("xlink:href"); if (h && !/^(data|blob|#)/.test(h)) { var i = resolve(h); if (i && isLocal(i)) blobUrl(i, el).then(function (b) { el.setAttribute("href", b); }, function () {}); } }
 	if (tag === "LINK" && /stylesheet/i.test(el.rel) && !el.__done) {
 		var s = resolve(el.getAttribute("href"));
 		if (s && isLocal(s)) { el.__done = true; W.fetch(s.href).then(function (r) { return r.text(); }).then(function (t) { var st = D.createElement("style"); st.textContent = t; el.after(st); el.dispatchEvent(new Event("load")); }, function () { el.dispatchEvent(new Event("error")); }); }
@@ -285,7 +418,7 @@ function whenParsed(run) { if (parsed) run(); else waiting.push(run); }
 var BARE = /(^|[^.\w$"'\x60-])location\.(?=(?:href|origin|protocol|host|hostname|port|pathname|search|hash|reload|assign|replace|toString)\b)/g;
 var inline = new Map(), MODULE = /[?&]__localView=\d+$/;
 function full(map) { var out = {}; Object.keys(map || {}).forEach(function (k) { var u = /^(\.{0,2}\/|[a-z][a-z0-9+.-]*:)/i.test(map[k]) && resolve(map[k], BASE); out[/^\.{0,2}\//.test(k) ? resolve(k, BASE).href : k] = u ? u.href : map[k]; }); return out; }
-function rewrite(code) { return code.replace(/\b(window|document|globalThis|self)\.location\b/g, "$1.__localViewLocation").replace(BARE, "$1__localView.at(location)."); }
+function rewrite(code) { return code.replace(/\b(window|document|globalThis|self)\.location\b/g, "$1.__localViewLocation").replace(BARE, "$1__localView.at(location).").replace(${WHOLE}, "$1__localView.at(location)"); }
 W.esmsInitOptions = {
 	shimMode: true,
 	resolve: function (id, parent, next) { return next(id, /^https?:/.test(parent) ? parent : BASE); },

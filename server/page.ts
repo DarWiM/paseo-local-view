@@ -5,7 +5,8 @@
 //   https://github.com/zwpride/paseo-portal @ 968c6c3
 //   Copyright 2026 zwpride, Apache License 2.0. See LICENSE and licenses/paseo-portal-NOTICE.txt.
 // Changed here: pictures load after the page shows, and module scripts load in the page (see bridge.ts).
-import { bridge } from "./bridge";
+import { randomUUID } from "node:crypto";
+import { bridge, WHOLE } from "./bridge";
 import { SHIMS } from "./shims";
 import { type Answer, mimeOf, readUrl, type Session } from "./source";
 
@@ -35,7 +36,8 @@ export async function buildPage(session: Session, answer: Answer) {
 	const url = answer.url;
 	const type = (answer.headers["content-type"] ?? mimeOf(new URL(url).pathname)).split(";")[0].trim().toLowerCase();
 	const name = decodeURIComponent(new URL(url).pathname.split("/").pop() || new URL(url).host);
-	const head = (extra = "") => `<script>${shutScript(bridge(url, extra))}</script>`;
+	// Two quick taps on a button are two taps, not a zoom. Two fingers still zoom, and the page's own styles come later.
+	const head = (extra = "") => `<script>${shutScript(bridge(url, extra))}</script><style>html{touch-action:manipulation}</style>`;
 	const none = { resourceDomains: [], connectDomains: [] };
 	if (type.startsWith("image/"))
 		return { title: name, csp: none, html: `<html><head>${head()}<style>html,body{margin:0;min-height:100%}body{display:flex;align-items:center;justify-content:center;min-height:100vh;background:repeating-conic-gradient(#e9e9ec 0 25%,#fff 0 50%) 0 0/20px 20px}img{max-width:100%;height:auto}</style></head><body><img alt="${escape(name)}" src="data:${type};base64,${answer.body.toString("base64")}"></body></html>` };
@@ -123,5 +125,32 @@ export async function buildPage(session: Session, answer: Answer) {
 
 /** A page cannot replace `window.location` or `import()`, and in the frame neither knows the page's address. */
 export function place(code: string) {
-	return code.replace(/\b(window|document|globalThis|self)\.location\b/g, "$1.__localViewLocation").replace(/(^|[^.\w$"'`-])location\.(?=(?:href|origin|protocol|host|hostname|port|pathname|search|hash|reload|assign|replace|toString)\b)/g, "$1__localView.at(location).").replace(/(^|[^.\w$])import\s*\((?=\s*["'`])/g, "$1__localView.load(");
+	return code.replace(/\b(window|document|globalThis|self)\.location\b/g, "$1.__localViewLocation").replace(/(^|[^.\w$"'`-])location\.(?=(?:href|origin|protocol|host|hostname|port|pathname|search|hash|reload|assign|replace|toString)\b)/g, "$1__localView.at(location).").replace(WHOLE, "$1__localView.at(location)").replace(/(^|[^.\w$])import\s*\((?=\s*["'`])/g, "$1__localView.load(");
+}
+
+// Keep the browser snapshot self-contained. Only the in-app copy fetches
+// large embedded photos separately, through this page's existing session.
+export function deferPictures(session: Session, html: string, url: string) {
+	session.assets = undefined;
+	if (html.length < 256000 || !/data:image\//i.test(html)) return html;
+	const prefix = new URL(url).origin + "/.lobi/" + randomUUID() + "/";
+	const seen = new Map<string,string>();
+	const assets: NonNullable<Session["assets"]> = new Map();
+	const result = html.replace(/<!--[\s\S]*?-->|<(script|style|textarea)\b[^>]*>[\s\S]*?<\/\1\s*>|<img\b[^>]*>/gi, tag => {
+		if (!/^<img\b/i.test(tag)) return tag;
+		return tag.replace(/\ssrc\s*=\s*(["'])data:(image\/(?:jpeg|png|webp|avif|gif));base64,([A-Za-z0-9+/=]+)\1/i,
+			(attr: string, _quote: string, type: string, encoded: string) => {
+				if (encoded.length < 16000) return attr;
+				let src = seen.get(encoded);
+				if (!src) {
+					src = prefix + seen.size;
+					seen.set(encoded,src);
+					const data = Buffer.from(encoded,"base64");
+					assets.set(src,async()=>({ type,data }));
+				}
+				return ' data-lobi-src="' + src + '"';
+			});
+	});
+	if (assets.size) session.assets = assets;
+	return result;
 }

@@ -1,9 +1,19 @@
 # Changelog
 
-## 0.1.1
+## 0.2.0
 
+- Preview local PDFs one page at a time. Defer offscreen images in HTML.
+- Play videos with native controls and a rolling buffer. Pass compatible H.264 and AAC tracks through without re-encoding.
+- Open the current page full screen inside Lobi on mobile. Tap × or use Android Back to return. The viewer restores common form controls and page scroll when possible.
+- Add an optional one-time browser copy through a Cloudflare Quick Tunnel. Configure the executable with `LOBI_CLOUDFLARED` or a path file.
+- The plugin is now called Lobi and has a new logo. The plugin id is still `local-view`, so your settings stay.
 - Fix "No file at" when you open an HTML file of the workspace from a file tab.
 - Refuse a path on another computer, such as `\\server\page.html`.
+- Fix pages with many large pictures, where the pictures stayed empty. A few load at a time, the ones on the screen first. A failed picture is asked for again, and the error list names it if it still fails.
+- Fix pages that change their own address, such as `new URL(location)` with `history.replaceState`. The query was added twice, and other values in it were lost.
+- Two quick taps on a button no longer zoom the page. Two fingers still zoom.
+- Remove the list under the last answer. Use `/view` when a file opens in another viewer.
+- Add the panel `local-view/page`, so another plugin can open a page here whatever your "Open .html files with" choice is. On a phone it has a close button that goes back to the chat.
 
 ## 0.1.0
 

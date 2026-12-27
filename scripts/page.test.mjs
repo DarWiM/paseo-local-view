@@ -6,13 +6,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import vm from "node:vm";
-const { buildPage, place } = await import("../server/page.ts");
+const { buildPage, place, deferPictures } = await import("../server/page.ts");
 const { bridge } = await import("../server/bridge.ts");
 const { fileUrl, readUrl, resolvePath } = await import("../server/source.ts");
 
 const top = realpathSync(mkdtempSync(join(tmpdir(), "local view ")));
 const site = join(top, "가게 시안");
 const session = (more = {}) => ({ id: "s", roots: [site], home: site, cookies: new Map(), blocked: new Set([6767]), used: 0, ...more });
+// One function out of the script that runs in the page.
+const part = (name, scope = {}) => {
+	const text = bridge("http://localhost:1/", "");
+	const bare = /\nvar BARE = .*/.exec(text)[0], code = new RegExp("\nfunction " + name + "\\((?:.*\\}(?=\\n)|[\\s\\S]*?\\n\\})").exec(text)[0];
+	return new Function(...Object.keys(scope), bare + code + ";return " + name)(...Object.values(scope));
+};
+const moduleRewrite = code => part("rewrite")(code);
 let server, other, port, otherPort, seen;
 before(async () => {
 	mkdirSync(join(site, "css"), { recursive: true }); mkdirSync(join(site, ".git"));
@@ -54,6 +61,25 @@ test("plain location is checked while the code runs", () => {
 	assert.equal(place("a()\nlocation.href = b; x.location.href; route.location"), "a()\n__localView.at(location).href = b; x.location.href; route.location");
 	assert.equal(place("import('./a.js')"), "__localView.load('./a.js')");
 });
+test("location as a whole becomes the page's address", () => {
+	const at = "__localView.at(location)";
+	for (const [code, want] of [
+		["new URL(location)", `new URL(${at})`], ["new window.URL( location )", `new window.URL( ${at} )`],
+		["new URL('?a=1', location)", `new URL('?a=1', ${at})`], ["new URL(f(x), location)", `new URL(f(x), ${at})`],
+		["String(location)", `String(${at})`], ["`${location}`", "`${" + at + "}`"],
+	]) { assert.equal(place(code), want); assert.equal(moduleRewrite(code), want); }
+	for (const code of ["function f(location) {}", "(location) => 1", "const { location } = props", "g(a, location)", "new URL(locations)", "new URL(route.location)"]) { assert.equal(place(code), code); assert.equal(moduleRewrite(code), code); }
+});
+test("an address the page builds from its own is not joined twice", () => {
+	const resolve = part("resolve", { here: new URL("http://localhost:1/a?lang=ko&r=b#x"), BASE: "p", PAGE: "p" });
+	assert.equal(resolve("about:srcdoc?r=a").href, "http://localhost:1/a?r=a");
+	assert.equal(resolve("about:srcdoc#y").href, "http://localhost:1/a?lang=ko&r=b#y");
+	assert.equal(resolve("about:srcdoc").href, "http://localhost:1/a?lang=ko&r=b");
+});
+test("a quick double tap does not zoom, and the page can change that", async () => {
+	const page = await buildPage(session(), { url: "http://localhost:1/", status: 200, headers: { "content-type": "text/html" }, body: Buffer.from("<head><style>html{color:red}</style></head>") });
+	assert.ok(page.html.indexOf("touch-action:manipulation") > 0 && page.html.indexOf("touch-action:manipulation") < page.html.indexOf("html{color:red}"));
+});
 test("a file page reads web files of its folder only", async () => {
 	const s = session(), from = fileUrl(join(site, "첫 화면.html")), code = async path => (await readUrl(s, fileUrl(path), from)).status;
 	assert.equal(await code(join(site, "p.png")), 200);
@@ -79,4 +105,47 @@ test("another port answers only when it allows the page", async () => {
 test("Git Bash paths open on Windows", { skip: process.platform !== "win32" }, () => {
 	assert.equal(resolvePath("/f/a b/c.html", null), "F:\\a b\\c.html");
 	assert.equal(resolvePath("x/c.html", "F:\\w"), "F:\\w\\x\\c.html");
+});
+
+test("full screen restores ordinary fields and scroll without copying passwords or files", () => {
+	const fields = [
+		{ type: "text", id: "memo", value: "123" },
+		{ type: "checkbox", id: "check", checked: true, value: "on" },
+		{ type: "password", value: "secret" },
+		{ type: "file", value: "private" },
+		{ type: "text", autocomplete: "one-time-code", value: "code" },
+	];
+	let saved, scroll;
+	const W = { scrollX: 0, scrollY: 310, requestAnimationFrame(fn) { fn(); }, scrollTo(x, y) { scroll = [x, y]; } };
+	const viewFields = part("viewFields", { D: { querySelectorAll: () => fields } });
+	part("captureView", { W, viewFields, post: message => saved = message.data })();
+	assert.equal(saved.fields.length, 2);
+	fields[0].value = ""; fields[1].checked = false;
+	const restore = part("restoreView", { W, viewFields });
+	restore(saved);
+	assert.equal(fields[0].value, "123");
+	assert.equal(fields[1].checked, true);
+	assert.deepEqual(scroll, [0, 310]);
+	fields[0].id = "other"; fields[0].value = "";
+	restore(saved);
+	assert.equal(fields[0].value, "");
+});
+
+test("defer large embedded photos and share one asset for duplicate images",async()=>{
+	const s=session();
+	const data=Buffer.alloc(110000,37);
+	const img=`<img src="data:image/jpeg;base64,${data.toString("base64")}">`;
+	const page=deferPictures(s,img+img+'<script>let src="data:image/png;base64,AA=="</script>',"http://local.file/path/test.html");
+	assert.equal(s.assets.size,1);
+	assert.equal(page.match(/data-lobi-src/g).length,2);
+	assert.match(page,/data:image\/png/);
+	assert.ok(page.length<500);
+	assert.deepEqual((await s.assets.values().next().value()).data,data);
+});
+
+test("reserve separate spaces for PDF covers, spreads and rotated pages",async()=>{
+	const {pageRatios}=await import("../server/pdf.ts");
+	const ratios=pageRatios("Page    1 size:  600 x 600 pts\r\nPage    2 size:  1200 x 600 pts\r\nPage    3 size:  600 x 800 pts\r\nPage    3 rot:   90");
+	assert.deepEqual([...ratios.values()],["600 / 600","1200 / 600","800 / 600"]);
+	assert.equal(pageRatios("Page size:  600 x 800 pts").get(1),"600 / 800");
 });

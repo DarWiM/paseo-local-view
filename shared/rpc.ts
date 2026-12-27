@@ -14,7 +14,7 @@ export const openPage = defineRpc({
 		form: z.object({ type: z.string().max(300), body: z.string() }).optional(),
 	}),
 	output: z.object({
-		session: z.string(), url: z.string(), title: z.string(), ...piece,
+		session: z.string(), url: z.string(), title: z.string(), video: z.boolean().optional(), pdf: z.boolean().optional(), snapshot: z.string().nullable(), ...piece,
 		csp: z.object({ resourceDomains: z.array(z.string()), connectDomains: z.array(z.string()) }),
 	}),
 });
@@ -42,8 +42,25 @@ export const liveSend = defineRpc({
 	output: z.object({ ok: z.boolean() }),
 });
 
-export const pageLinks = defineRpc({
-	name: "page.links",
-	input: z.object({ agentId: z.string().max(200) }),
-	output: z.array(z.object({ target: z.string(), label: z.string(), kind: z.enum(["html", "image", "web"]) })),
+export const browser = defineRpc({
+	name: "page.browser",
+	input: z.object({ session: z.string().max(100), snapshot: z.string().max(64) }),
+	output: z.object({ url: z.string().nullable() }),
+});
+
+export const videoTiming = defineRpc({
+	name: "video.timing",
+	input: z.object({
+		session: z.string().uuid(),
+		stage: z.enum(["no-source","mime","open","append","timeout","media-error","media-open","object-open","object-ready","sample","empty","buffered-wait","media-decode","media-format","transport","download","ready"]),
+		mode: z.enum(["MMS","MSE","file"]),
+		elapsed: z.number().int().nonnegative(), bytes: z.number().int().nonnegative(), transferMs: z.number().int().nonnegative(),
+	}),
+	output: z.boolean(),
+});
+
+export const videoPart = defineRpc({
+	name: "video.stream",
+	input: z.object({ session: z.string().uuid(), index: z.number().int().nonnegative(), stream: z.string().min(1).max(96), original: z.boolean().optional(), start: z.number().nonnegative() }),
+	output: z.object({ text: z.string(), eof: z.boolean() }),
 });

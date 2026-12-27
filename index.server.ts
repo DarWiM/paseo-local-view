@@ -6,10 +6,14 @@ import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { gzip as deflate } from "node:zlib";
 import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin/server";
-import { buildPage } from "./server/page";
+import { inspectMovie, moviePart, readOriginal, closeMovie, type Movie } from "./server/movie";
+import { player } from "./server/player";
+import { pdfPage } from "./server/pdf";
+import { buildPage, deferPictures } from "./server/page";
 import { checkPort, FILE_ORIGIN, fileUrl, portOf, readUrl, resolvePath, type Session } from "./server/source";
-import { cleanPath, findLinks, HTML, IMAGE, loopback } from "./shared/links";
-import { live, liveSend, more, openPage, pageFetch, pageLinks } from "./shared/rpc";
+import { cleanPath, HTML, IMAGE, PDF, VIDEO, loopback } from "./shared/links";
+import { browserLink, configuredHelper } from "./server/browser";
+import { browser, live, liveSend, more, openPage, pageFetch, videoPart, videoTiming } from "./shared/rpc";
 
 const pack = promisify<Buffer, Buffer>(deflate);
 const PIECE = 900_000;
@@ -27,8 +31,46 @@ export default function contribute(server: PluginServerContext) {
 	const sockets = new Map<string, WebSocket>();
 	const blocked = new Set([6767, paseoPort()]);
 
+	const helper = configuredHelper();
+	const copies = new Map<string, { session: string; html: string; at: number }>();
+	let active: { controller: AbortController; session: string; next?: (copy: string) => string } | undefined;
+	server.handle(browser, async ({ session, snapshot }) => {
+		find(session);
+		const copy = snapshot && copies.get(snapshot);
+		if (!copy || copy.session !== session || Date.now() - copy.at > 300_000) return { url: null };
+		if (active && !active.controller.signal.aborted) {
+			if (active.session === session && active.next) {
+				try { return { url: active.next(copy.html) }; }
+				catch { active.controller.abort(); }
+			} else if (!active.next) throw Error("Browser preview in use");
+			else active.controller.abort();
+		}
+		const controller = new AbortController();
+		active = { session, controller };
+		try {
+			return { url: await browserLink(copy.html, controller, helper, next => {
+				if (active?.controller === controller) active.next = next;
+			}) };
+		} catch { controller.abort(); throw Error("Browser preview unavailable"); }
+	});
+
+	const movies = new Map<string, Movie>();
+	server.handle(videoTiming, ({ session, stage, mode, elapsed, bytes, transferMs }) => {
+		if (!movies.has(session)) return false;
+		const mbps = transferMs ? Math.round(bytes * 8 / transferMs / 10) / 100 : 0;
+		console.info("[Lobi video]", JSON.stringify({ stage, mode, elapsed, bytes, transferMs, mbps }));
+		return true;
+	});
+	server.handle(videoPart, async ({ session, index, stream, start, original }) => {
+		const movie = movies.get(session);
+		if (!movie || Date.now() - movie.used > IDLE) throw Error("Reload the video.");
+		return original ? readOriginal(movie, index) : moviePart(movie, stream, index, start);
+	});
+
 	const sweep = setInterval(() => {
 		const old = Date.now();
+		for (const [id, movie] of movies) if (old - movie.used > IDLE) { closeMovie(movie); movies.delete(id); }
+		for (const [key, copy] of copies) if (old - copy.at > 300_000) copies.delete(key);
 		for (const [id, s] of sessions) if (old - s.used > IDLE) sessions.delete(id);
 		for (const [id, r] of rest) if (old - r.used > 120_000) rest.delete(id);
 	}, 60_000);
@@ -58,8 +100,31 @@ export default function contribute(server: PluginServerContext) {
 			const cwd = await folderOf(paseo, agentId);
 			const path = cleanPath(target.replace(/[?#].*$/, ""));
 			if (!path) throw new Error("Only pages on this computer open here.");
-			if (!HTML.test(path) && !IMAGE.test(path)) throw new Error("Only HTML files and pictures open here.");
+			const video = VIDEO.test(path), pdf = PDF.test(path);
+			if (!HTML.test(path) && !IMAGE.test(path) && !video && !pdf) throw new Error("Choose HTML, a PDF, an image or a video.");
+			if (video && (form || known && !movies.has(known))) throw Error("Open videos directly from Paseo.");
 			const real = await realpath(resolvePath(path, cwd)).catch(() => { throw new Error("No file at " + path); });
+			if (pdf) {
+				if (form || known && !session?.pdf) throw Error("Open PDFs directly from Paseo.");
+				const id = randomUUID(), url = fileUrl(real);
+				const doc: Session = { id, roots: [], home: null, cookies: new Map(), blocked, used: Date.now(), pdf: true };
+				const html = await pdfPage(doc,real);
+				const page = await buildPage(doc,{ status:200, statusText:"OK", url, headers:{"content-type":"text/html"}, body:Buffer.from(html) });
+				sessions.set(id, doc);
+				return { session:id, pdf:true, url, title:basename(real), snapshot:null, csp:page.csp, ...cut(page.html) };
+			}
+			if (video) {
+				const movie = await inspectMovie(real);
+				const id = randomUUID();
+				while (movies.size >= 32) {
+					const oldest = movies.keys().next().value!;
+					closeMovie(movies.get(oldest)!);
+					movies.delete(oldest);
+				}
+				movies.set(id, movie);
+				return { video: true, session: id, url: fileUrl(real), title: basename(real), snapshot: null,
+					csp: { resourceDomains: [], connectDomains: [] }, ...cut(player(movie.duration, movie.audio, movie.size, movie.original)) };
+			}
 			const home = dirname(real);
 			const root = cwd ? await realpath(cwd).catch(() => null) : null;
 			session = { id: randomUUID(), roots: root ? [home, root] : [home], home, cookies: new Map(), blocked, used: Date.now() };
@@ -73,7 +138,12 @@ export default function contribute(server: PluginServerContext) {
 		if (address.startsWith(FILE_ORIGIN) && answer.status !== 200) throw new Error(answer.statusText);
 		const page = await buildPage(session, answer);
 		const hash = new URL(address).hash;
-		return { session: session.id, url: answer.url.split("#")[0] + hash, title: page.title, csp: page.csp, ...cut(page.html) };
+		const snapshot = helper && page.html.length <= 4_000_000 ? randomUUID() : null;
+		if (snapshot) {
+			while (copies.size >= 4) copies.delete(copies.keys().next().value!);
+			copies.set(snapshot, { session: session.id, html: page.html, at: Date.now() });
+		}
+		return { snapshot, session: session.id, url: answer.url.split("#")[0] + hash, title: page.title, csp: page.csp, ...cut(deferPictures(session, page.html, answer.url)) };
 	});
 	server.handle(more, ({ more: id }) => {
 		const left = rest.get(id);
@@ -85,7 +155,13 @@ export default function contribute(server: PluginServerContext) {
 		return { text, more: null };
 	});
 	server.handle(pageFetch, async ({ session, url, from, method, headers, body, gzip }) => {
-		const got = await readUrl(find(session), url, from, { method, headers, body: body ? Buffer.from(body, "base64") : undefined });
+		const current = find(session);
+		const asset = current.assets?.get(url);
+		if (asset && method === "GET") {
+			const { data,type } = await asset();
+			return { status:200,statusText:"OK",url,headers:{"content-type":type},gzip:false,...cut(data.toString("base64")) };
+		}
+		const got = await readUrl(current, url, from, { method, headers, body: body ? Buffer.from(body, "base64") : undefined });
 		const type = got.headers["content-type"] ?? "";
 		let bytes = got.body;
 		// A dev server puts a source map in the file. It is most of the bytes, and nothing here reads it.
@@ -153,30 +229,5 @@ export default function contribute(server: PluginServerContext) {
 		return { ok: true };
 	});
 
-	// What the last answer points at. Files that do not exist are left out.
-	server.handle(pageLinks, async ({ agentId }, { paseo }) => {
-		const ref = paseo.agents.ref(agentId);
-		const cwd = (await ref.refresh())?.agent.cwd ?? null;
-		const page = await ref.timeline.refetch({ direction: "tail", limit: 80, projection: "canonical" });
-		const items = page.entries.map(entry => entry.item);
-		const asked = items.findLastIndex(item => item.type === "user_message");
-		const text = items.slice(asked + 1).map(item => item.type === "assistant_message" ? item.text : "").join("\n");
-		const out: { target: string; label: string; kind: "html" | "image" | "web" }[] = [], seen = new Set<string>();
-		for (const { target, kind } of findLinks(text)) {
-			if (out.length >= 8) break;
-			if (kind === "web") {
-				const url = loopback(target)!;
-				if (!blocked.has(portOf(url))) out.push({ target, kind, label: url.host + (url.pathname === "/" ? "" : url.pathname) });
-				continue;
-			}
-			const real = await realpath(resolvePath(target, cwd)).catch(() => null);
-			if (!real || seen.has(real)) continue;
-			seen.add(real);
-			out.push({ target: real, kind, label: basename(real) });
-		}
-		// Pages first. A reply can show many pictures beside the one page it is about.
-		return out.sort((a, b) => Number(a.kind === "image") - Number(b.kind === "image"));
-	});
-
-	return () => { clearInterval(sweep); for (const socket of sockets.values()) try { socket.close(); } catch { /* It never opened. */ } sockets.clear(); };
+	return () => { active?.controller.abort(); clearInterval(sweep); for (const movie of movies.values()) closeMovie(movie); for (const socket of sockets.values()) try { socket.close(); } catch { /* It never opened. */ } sockets.clear(); };
 }
