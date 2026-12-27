@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- Show how to tap a localhost link in Paseo, preview HTML without deploying and stream a 47 MB video from a PC. Update the cover, English and Korean guides and gallery.
+- Viewer behavior and permissions are unchanged.
+
 ## 0.2.2
 
 - Serve the same tour through a pinned jsDelivr URL so browsers and the registry receive video/mp4.

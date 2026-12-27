@@ -1,10 +1,10 @@
 {
   "id": "local-view",
   "name": "Lobi",
-  "description": "View HTML files, PDFs, images, videos and localhost pages from your computer full screen on your phone.",
+  "description": "Tap a localhost link on your phone to open the app running on your PC, preview HTML without deploying and stream large videos in Paseo.",
   "translations": {
     "ko": {
-      "description": "PC의 HTML 파일, PDF, 이미지, 동영상, localhost 페이지를 폰에서 전체 화면으로 보세요."
+      "description": "폰에서 localhost 링크를 누르면 PC에서 실행 중인 앱이 열립니다. 배포 없이 HTML을 확인하고 큰 동영상도 Paseo 안에서 재생하세요."
     }
   },
   "requirements": {
@@ -12,8 +12,9 @@
   },
   "icon": "assets/icon.png",
   "media": [
-    "https://cdn.jsdelivr.net/gh/june-oh/paseo-local-view@bea296139420893f5730fd2f9818372fb36d345f/Lobi.mp4",
+    "https://cdn.jsdelivr.net/gh/june-oh/paseo-local-view@8a0824036166f8e73466907f5742c8e591eef137/Lobi.mp4",
     "assets/hero.png",
+    "assets/localhost.png",
     "assets/full-screen.png",
     "assets/media.png"
   ]

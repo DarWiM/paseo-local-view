@@ -2,9 +2,11 @@
 
 # Lobi for Paseo
 
-PC에 있는 보고서를 읽고 동영상을 보거나 개발 중인 localhost 앱을 폰에서 열어 보세요. Lobi는 기존 Paseo 연결을 사용하므로 파일을 따로 올릴 필요가 없습니다.
+PC에서 만든 앱을 폰으로 보려고 배포할 필요가 없습니다. **Paseo 채팅에서 localhost 링크를 누르세요.** Lobi가 기존 연결을 통해 PC에서 실행 중인 앱을 엽니다.
 
-[23초 소개 영상](https://cdn.jsdelivr.net/gh/june-oh/paseo-local-view@bea296139420893f5730fd2f9818372fb36d345f/Lobi.mp4) · [English](README.md) · [설치](#설치) · [전체 화면](#폰에서-전체-화면으로-보기) · [변경 기록](CHANGELOG.md)
+HTML 보고서도 링크를 누르면 바로 열립니다. 큰 동영상은 따로 폰에 복사할 필요가 없습니다. 소개 영상에서는 PC에 있는 47 MB짜리 MP4를 재생합니다.
+
+[23초 소개 영상](https://cdn.jsdelivr.net/gh/june-oh/paseo-local-view@8a0824036166f8e73466907f5742c8e591eef137/Lobi.mp4) · [English](README.md) · [설치](#설치) · [전체 화면](#폰에서-전체-화면으로-보기) · [변경 기록](CHANGELOG.md)
 
 ## 설치
 
@@ -16,17 +18,13 @@ paseo plugin add git:june-oh/paseo-local-view
 
 폰에서 **설정 → 플러그인 → Lobi → 이 기기에서 허용**을 누르세요. 기기마다 한 번씩 설정하면 됩니다. 예전 이름은 Local View이고 플러그인 ID는 `local-view` 그대로입니다.
 
-## 페이지 열기
+## 채팅에서 링크 누르기
 
-아래 예시에서 파일 경로나 포트를 바꿔 채팅에 한 줄씩 입력하세요.
+폰의 브라우저에서 localhost는 폰 자신을 가리킵니다. Lobi를 켜면 Paseo에서 누른 localhost 링크가 PC의 개발 서버로 연결됩니다. 채팅에 명령어를 입력할 필요가 없습니다.
 
-```text
-/view weekly.html
-/view localhost:3000
-/view images/chart.png
-```
+![Paseo 채팅에서 localhost 링크를 눌러 PC 앱을 연 모습](assets/localhost.png)
 
-상대 경로는 현재 대화의 작업 폴더를 기준으로 합니다. localhost 링크는 바로 눌러도 됩니다. HTML 파일을 열 때 앱이 뷰어를 물으면 Lobi를 고르세요. **다른 뷰어가 열리면 채팅에 `/view`와 파일 경로를 입력하세요.**
+HTML, PDF, 동영상은 파일 링크를 누르고 뷰어를 물을 때 Lobi를 고르세요. 링크가 없거나 다른 뷰어가 열리면 채팅에 `/view weekly.html`처럼 입력할 수도 있습니다. 상대 경로는 현재 대화의 작업 폴더를 기준으로 합니다.
 
 ## 폰에서 전체 화면으로 보기
 

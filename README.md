@@ -1,10 +1,12 @@
-![The same weekly report on a computer and full screen on a phone in Paseo](assets/hero.png)
+![The same weekly report on a computer and a phone in Paseo](assets/hero.png)
 
 # Lobi for Paseo
 
-Open a report, watch a video or try a localhost app on your phone. Lobi uses your computer’s existing Paseo connection. You can keep your files on your computer.
+Your app is running on your computer. **Tap its localhost link in Paseo on your phone.** Lobi opens the app over your existing connection. No deployment needed.
 
-[Watch the 23-second tour](https://cdn.jsdelivr.net/gh/june-oh/paseo-local-view@bea296139420893f5730fd2f9818372fb36d345f/Lobi.mp4) · [한국어](README.ko.md) · [Install](#install) · [Full screen](#full-screen-on-your-phone) · [Changelog](CHANGELOG.md)
+Tap an HTML report to open it where it was saved. Play a large video without copying it to your phone first. The tour shows a 47 MB MP4 playing from a PC.
+
+[Watch the 23-second tour](https://cdn.jsdelivr.net/gh/june-oh/paseo-local-view@8a0824036166f8e73466907f5742c8e591eef137/Lobi.mp4) · [한국어](README.ko.md) · [Install](#install) · [Full screen](#full-screen-on-your-phone) · [Changelog](CHANGELOG.md)
 
 ## Install
 
@@ -16,17 +18,13 @@ paseo plugin add git:june-oh/paseo-local-view
 
 On each phone, open **Settings → Plugins → Lobi** and tap **Allow on this device**. If you already use Local View, the plugin ID is still `local-view`.
 
-## Open a page
+## Tap a link in chat
 
-Try one of these in the chat. Replace the path or port with your own.
+In a phone browser, localhost points to the phone itself. With Lobi enabled, tapping a localhost link in Paseo reaches the development server on your computer.
 
-```text
-/view weekly.html
-/view localhost:3000
-/view images/chart.png
-```
+![Tap the localhost link in Paseo to open the app on your computer](assets/localhost.png)
 
-Relative paths start in the chat’s working directory. You can also tap a localhost link. For HTML links, choose Lobi if Paseo asks. **If another viewer opens, use `/view`** to open the file directly in Lobi.
+Tap an HTML, PDF or video link and choose Lobi if asked. If you have only a path or another viewer opens, you can also type `/view weekly.html` in chat. Relative paths start in the chat’s working directory.
 
 ## Full screen on your phone
 
