@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Add a 23-second tour to the plugin gallery and both READMEs. The cover now identifies Lobi as a plugin for Paseo.
+- No changes to the viewer or its permissions.
+
 ## 0.2.0
 
 - Preview local PDFs one page at a time. Defer offscreen images in HTML.

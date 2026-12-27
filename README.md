@@ -4,7 +4,7 @@
 
 Open a report, watch a video or try a localhost app on your phone. Lobi uses your computer’s existing Paseo connection. You can keep your files on your computer.
 
-[한국어](README.ko.md) · [Install](#install) · [Full screen](#full-screen-on-your-phone) · [Changelog](CHANGELOG.md)
+[Watch the 23-second tour](https://github.com/june-oh/paseo-local-view/releases/download/v0.2.1/Lobi.mp4) · [한국어](README.ko.md) · [Install](#install) · [Full screen](#full-screen-on-your-phone) · [Changelog](CHANGELOG.md)
 
 ## Install
 
@@ -79,6 +79,8 @@ The copy may omit later edits, separate images, API responses and live updates. 
 Full screen was checked on iPhone and the Android emulator. The screenshots show sample data in Paseo on desktop and Android. The optional browser copy was also tested in Safari on iPhone.
 
 ## Credits
+
+The Paseo mark identifies the host app. The tour uses sample data, desktop and Android captures, and an original instrumental track made with Sound.
 
 
 | Work | Author and license | What this plugin uses |

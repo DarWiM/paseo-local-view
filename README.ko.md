@@ -4,7 +4,7 @@
 
 PC에 있는 보고서를 읽고 동영상을 보거나 개발 중인 localhost 앱을 폰에서 열어 보세요. Lobi는 기존 Paseo 연결을 사용하므로 파일을 따로 올릴 필요가 없습니다.
 
-[English](README.md) · [설치](#설치) · [전체 화면](#폰에서-전체-화면으로-보기) · [변경 기록](CHANGELOG.md)
+[23초 소개 영상](https://github.com/june-oh/paseo-local-view/releases/download/v0.2.1/Lobi.mp4) · [English](README.md) · [설치](#설치) · [전체 화면](#폰에서-전체-화면으로-보기) · [변경 기록](CHANGELOG.md)
 
 ## 설치
 
@@ -77,5 +77,7 @@ Media Source를 지원하면 재생할 구간을 미리 받고 지나간 구간�
 - 웹 워커, 서비스 워커, localhost를 가리키는 iframe은 지원하지 않습니다.
 
 아이폰과 안드로이드 에뮬레이터에서 전체 화면을 확인했습니다. 그림은 PC와 안드로이드의 Paseo에서 예시 데이터를 열어 촬영했습니다. 외부 브라우저 기능은 아이폰 Safari에서도 확인했습니다.
+
+영상과 표지의 Paseo 로고는 플러그인이 작동하는 앱을 나타냅니다. 영상에는 예시 데이터로 촬영한 PC와 안드로이드 화면, Sound로 만든 오리지널 연주곡을 사용했습니다.
 
 [출처와 라이선스](README.md#credits)

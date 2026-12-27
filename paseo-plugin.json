@@ -12,6 +12,7 @@
   },
   "icon": "assets/icon.png",
   "media": [
+    "https://github.com/june-oh/paseo-local-view/releases/download/v0.2.1/Lobi.mp4",
     "assets/hero.png",
     "assets/full-screen.png",
     "assets/media.png"
