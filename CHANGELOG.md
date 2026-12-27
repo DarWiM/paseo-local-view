@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+- Recover mobile chat file links with stray invisible characters at path boundaries, including links in replies with interactive cards. Repair missing paths in Markdown and open localhost in front of the mobile Markdown viewer.
+
+- Preview DOCX, PPTX and XLSX. Filter spreadsheet rows, scroll through CSV and TSV, and switch JSON between source and tree views.
+- Search code and text, follow local Markdown links and save checkbox changes directly to the original Markdown file.
+- Browse ZIP contents and preview supported images and text without extracting the archive.
+- Swipe through photos, preview HEIC and TIFF, and play MP3, M4A, WAV and FLAC audio.
+- Search PDF text with Poppler. Improve video controls in landscape and return to the existing chat when closing a page.
+- Show document details and copy the path. Remove the experimental Cloudflare browser copy and its setup.
+- Include the Office and archive dependencies in the distribution. Refresh the English and Korean guides and the 60-second tour.
+
 ## 0.2.3
 
 - Show how to tap a localhost link in Paseo, preview HTML without deploying and stream a 47 MB video from a PC. Update the cover, English and Korean guides and gallery.

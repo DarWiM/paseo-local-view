@@ -28,7 +28,9 @@ const TYPES: Record<string, string> = {
 
 export interface Answer { status: number; statusText: string; url: string; headers: Record<string, string>; body: Buffer }
 export interface Session {
+	office?: boolean;
 	pdf?: boolean;
+	findPages?: (query:string)=>Promise<number[]>;
 	assets?: Map<string, () => Promise<{ type: string; data: Buffer }>>;
 	id: string;
 	/** Folders a file page may read from: its own, and the chat's folder. */

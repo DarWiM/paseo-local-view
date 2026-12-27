@@ -1,15 +1,24 @@
 // The browser owns playback controls, fullscreen, sound and seeking.
 // Transport blocks need not line up with MP4 boxes. SourceBuffer assembles them.
-export function player(duration: number, audio: boolean, size: number, original = false) {
+export function player(duration: number, audio: boolean, size: number, original = false, sound?: { name: string; mime: string }) {
+	const element = sound ? "audio" : "video";
+	const title = sound?.name.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+	const sourceType = JSON.stringify(sound?.mime ?? "video/mp4").replaceAll("<", "\\u003c");
 	return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>html,body,video{width:100%;height:100%;margin:0;background:#000}video{display:block;object-fit:contain}video:not([src]):not([data-stream]){opacity:0}
-p{position:absolute;top:35%;width:100%;color:white;text-align:center;font:14px system-ui;pointer-events:none}</style></head>
-<body><video controls autoplay muted playsinline webkit-playsinline preload="auto" disableRemotePlayback></video><p hidden role="status"></p>
+p{position:absolute;top:35%;width:100%;color:white;text-align:center;font:14px system-ui;pointer-events:none}
+${sound ? `body{display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:16px system-ui;color-scheme:dark}
+strong{width:84%;max-width:460px;overflow-wrap:anywhere;text-align:center;max-height:3.9em;overflow:hidden;line-height:1.3}
+audio{width:90%;max-width:480px;height:56px;margin:20px 0 4px}
+p{position:static;height:2.5em;margin:0;color:#bbb}p[hidden]{display:block;visibility:hidden}
+svg{margin-bottom:24px;color:#ff817b}@media(max-height:300px){svg{display:none}}` : ""}</style></head>
+<body>${sound ? `<svg aria-hidden="true" width="72" height="52" viewBox="0 0 72 52" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M6 22v8M16 14v24M26 5v42M36 19v14M46 10v32M56 16v20M66 23v6"/></svg><strong>${title}</strong><audio controls preload="auto" disableRemotePlayback></audio>` : '<video controls autoplay muted playsinline webkit-playsinline preload="auto" disableRemotePlayback></video>'}<p hidden role="status"></p>
 <script>
-const duration=${duration},size=${size},v=document.querySelector('video'),note=document.querySelector('p');
+const duration=${duration},size=${size},v=document.querySelector('${element}'),note=document.querySelector('p');
 const MS=window.ManagedMediaSource||window.MediaSource,original=${original};
 v.disableRemotePlayback=true;
-v.defaultMuted=v.muted=true;
+const soundOnly=${!!sound};
+v.defaultMuted=v.muted=!soundOnly;
 let watchdog,ready=false,objectMode=false;
 function deadline(job){
  return new Promise((resolve,reject)=>{
@@ -42,6 +51,7 @@ function decode(text){
  return bytes;
 }
 function codec(bytes){
+ if(soundOnly)return 'audio/mp4; codecs="mp4a.40.2"';
  for(let i=4;i+7<bytes.length;i++){
   if(bytes[i]===97&&bytes[i+1]===118&&bytes[i+2]===99&&bytes[i+3]===67&&bytes[i+4]===1){
    const hex=Array.from(bytes.slice(i+5,i+8),x=>x.toString(16).padStart(2,'0')).join('');
@@ -124,7 +134,7 @@ function ahead(t){
  return 0;
 }
 // A rolling lookahead of roughly 20 MiB, capped in time for low bitrates.
-const target=Math.max(4,Math.min(40,20*1024*1024*duration/size));
+const target=soundOnly?45:Math.max(4,Math.min(40,20*1024*1024*duration/size));
 async function run(start,whole=false){
  const token=++epoch,stream=uid+'-'+token;
  let index=0,total=0,lastPull=Date.now();
@@ -135,7 +145,7 @@ async function run(start,whole=false){
    pending.push(pull(stream,requested++,start).then(value=>({value}),error=>({error})));
   }
  }
- if(!ready)say('영상 준비 중…','Preparing video…');
+ if(!ready)soundOnly?say('오디오 준비 중…','Preparing audio…'):say('영상 준비 중…','Preparing video…');
  try{
   if(whole&&original){
    const count=Math.ceil(size/600000),startedAt=performance.now();
@@ -150,15 +160,15 @@ async function run(start,whole=false){
      received+=parts[i].length;
      const ms=Math.max(1,performance.now()-startedAt);
      const pct=Math.floor(received*100/size)+'% · '+(received*8/1000/ms).toFixed(1)+' Mbps';
-     say('원본 받는 중 '+pct,'Loading MP4 '+pct);
+     say('원본 받는 중 '+pct,'Loading '+pct);
     }
    }
    await Promise.all([receive(),receive(),receive()]);
    if(token!==epoch)return;
    if(received!==size)throw Error('incomplete');
    timing('download',received,performance.now()-startedAt);
-   say('영상 준비 중…','Preparing video…');
-   attach(new Blob(parts,{type:'video/mp4'}));return;
+   soundOnly?say('오디오 준비 중…','Preparing audio…'):say('영상 준비 중…','Preparing video…');
+   attach(new Blob(parts,{type:${sourceType}}));return;
   }
   if(sb&&!whole){
    // abort() queues a stale updateend if an append is in progress.
@@ -205,9 +215,9 @@ async function run(start,whole=false){
     fullFile=true;
     total+=data.length;
     if(total>128*1024*1024)throw Error('large');
-    say('영상 받는 중…','Loading video…');
+    soundOnly?say('오디오 받는 중…','Loading audio…'):say('영상 받는 중…','Loading video…');
     chunks.push(data);
-    if(packet.eof){attach(new Blob(chunks,{type:'video/mp4'}));return}
+    if(packet.eof){attach(new Blob(chunks,{type:soundOnly?'audio/mp4':'video/mp4'}));return}
     continue;
    }
    if(v.currentTime>20&&sb.buffered.length&&sb.buffered.start(0)<v.currentTime-18){
@@ -229,8 +239,8 @@ async function run(start,whole=false){
   if(token!==epoch)return;
   if(!whole&&(!ready||e.message==='decode'||e.message==='decoder timeout'||e.name==='NotSupportedError'))return fallback(reason);
   ++epoch;clearTimeout(watchdog);
-  if(e.message==='large')say('이 기기에서 한 번에 열기에는 영상이 너무 큽니다.','Too large for this device without streaming support.');
-  else say('영상을 다시 열어 주세요.','Reopen the video to retry.');
+  if(e.message==='large')say('이 기기에서 한 번에 열기에는 파일이 너무 큽니다.','Too large for this device without streaming support.');
+  else say('파일을 다시 열어 주세요.','Reopen the file to retry.');
  }
 }
 function fallback(cause){
@@ -242,7 +252,7 @@ function fallback(cause){
  if(url){v.removeAttribute('src');v.load();URL.revokeObjectURL(url);url=null}
  run(0,true);
 }
-v.onerror=()=>{if(!fullFile)fallback(!sb?(objectMode?'object-open':'media-open'):v.error?.code===3?'media-decode':v.error?.code===4?'media-format':'media-error');else say('영상을 재생할 수 없습니다.','Cannot play this video.')};
+v.onerror=()=>{if(!fullFile)fallback(!sb?(objectMode?'object-open':'media-open'):v.error?.code===3?'media-decode':v.error?.code===4?'media-format':'media-error');else say('파일을 재생할 수 없습니다.','Cannot play this file.')};
 let lastWait=-10000;
 v.addEventListener('waiting',()=>{
  if(!ready||fullFile||v.seeking||v.paused||performance.now()-lastWait<2500)return;
@@ -259,15 +269,27 @@ v.onloadeddata=v.oncanplay=v.onplaying=()=>{
 };
 function begin(data){
  if(started)return;
- started=true;position=Number(data?.time)||0;muted=data?.muted!==false;playing=data?.playing!==false;
- if(!MS)fallback('no-source');else run(0);
+ started=true;position=Number(data?.time)||0;muted=data?.muted??!soundOnly;playing=data?.playing??!soundOnly;
+ if(soundOnly&&original&&size<=2000000){fullFile=true;run(0,true)}else if(!MS)fallback('no-source');else run(0);
 }
 window.addEventListener('message',e=>{
  const m=e.data;if(!m||m.localView!==1)return;
+ if(m.op==='resumeMedia'){
+  if(!started)begin(m.data);
+  else if(m.data.time>0){if(v.readyState)v.currentTime=m.data.time;else position=m.data.time}
+  return;
+ }
  if(m.op==='captureView'){send('viewState',{time:v.currentTime,playing:!v.paused,muted:v.muted});return}
  if(m.op==='restoreView'){if(!started)begin(m.data);else{v.muted=m.data.muted;if(!m.data.playing)v.pause();if(v.readyState)v.currentTime=m.data.time;else position=m.data.time}return}
  const fn=calls.get(m.id);if(fn){calls.delete(m.id);fn(m)}
 });
+let lastSaved=-1;
+function rememberTime(){
+ const t=v.ended||v.duration-v.currentTime<2?0:Math.floor(v.currentTime);
+ if(t!==lastSaved&&Number.isFinite(t)){lastSaved=t;send('position',{time:t})}
+}
+v.addEventListener('timeupdate',rememberTime);
+v.addEventListener('ended',rememberTime);
 send('viewReady');setTimeout(()=>begin(),40);
 </script></body></html>`;
 }

@@ -1,10 +1,10 @@
 {
   "id": "local-view",
   "name": "Lobi",
-  "description": "Tap a localhost link on your phone to open the app running on your PC, preview HTML without deploying and stream large videos in Paseo.",
+  "description": "Test your PC app on your phone without deploying it. Tap localhost in mobile Paseo, use the live app and skip the cleanup. Lobi also opens files and streams large videos.",
   "translations": {
     "ko": {
-      "description": "폰에서 localhost 링크를 누르면 PC에서 실행 중인 앱이 열립니다. 배포 없이 HTML을 확인하고 큰 동영상도 Paseo 안에서 재생하세요."
+      "description": "폰에서 테스트하려고 매번 배포하세요? 모바일 Paseo에서 localhost를 누르면 PC에서 실행 중인 앱을 바로 쓸 수 있어요. 테스트 사이트를 만들고 지울 필요도 없습니다."
     }
   },
   "requirements": {
@@ -12,10 +12,12 @@
   },
   "icon": "assets/icon.png",
   "media": [
-    "https://cdn.jsdelivr.net/gh/june-oh/paseo-local-view@8a0824036166f8e73466907f5742c8e591eef137/Lobi.mp4",
+    "https://cdn.jsdelivr.net/gh/june-oh/paseo-local-view@v0.3.0/Lobi.mp4",
     "assets/hero.png",
     "assets/localhost.png",
-    "assets/full-screen.png",
-    "assets/media.png"
+    "assets/orders.png",
+    "assets/links-fixed.png",
+    "assets/media.png",
+    "assets/office.png"
   ]
 }

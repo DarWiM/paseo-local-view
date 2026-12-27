@@ -1,9 +1,11 @@
 {
   "name": "paseo-local-view",
   "private": true,
-  "version": "0.2.3",
+  "version": "0.3.0",
   "files": [
     "paseo-plugin.json",
+    "Lobi.mp4",
+    "CHANGELOG.md",
     "OVERVIEW.md",
     "OVERVIEW.*.md",
     "index.client.ts",
@@ -18,16 +20,32 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test scripts/*.test.mjs"
+    "test": "node --experimental-strip-types --test scripts/*.test.mjs",
+    "build:zip": "node scripts/build-zip.mjs",
+    "build:office": "node scripts/build-office.mjs",
+    "build:reader": "node scripts/build-reader.mjs"
   },
   "devDependencies": {
     "@getpaseo/plugin": "0.21.5",
+    "@jvmr/pptx-to-html": "1.1.3",
     "@tanstack/react-query": "^5.90.11",
     "@types/node": "^20.9.0",
     "@types/react": "~19.2.0",
+    "@types/yauzl": "3.4.0",
+    "docx-preview": "0.4.1",
+    "dompurify": "3.5.2",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.4",
+    "highlight.js": "11.13.0",
+    "jsonc-parser": "3.3.1",
+    "jszip": "3.10.2",
+    "marked": "18.4.4",
+    "papaparse": "5.7.2",
     "react": "19.1.0",
     "react-native": "0.81.5",
+    "read-excel-file": "9.3.32",
     "typescript": "^5.9.3",
+    "yauzl": "3.4.0",
     "zod": "^4.4.3"
   }
 }

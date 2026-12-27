@@ -1,12 +1,20 @@
-![The same weekly report on a computer and a phone in Paseo](assets/hero.png)
+![The same localhost link on mobile with and without Lobi](assets/hero.png)
 
 # Lobi for Paseo
 
-Your app is running on your computer. **Tap its localhost link in Paseo on your phone.** Lobi opens the app over your existing connection. No deployment needed.
+**Another deployment just to try a button on your phone?**
 
-Tap an HTML report to open it where it was saved. Play a large video without copying it to your phone first. The tour shows a 47 MB MP4 playing from a PC.
+Deploying every prototype to Vercel leaves you with test sites to clean up. **Keep the app running on your computer and tap its localhost link in mobile Paseo.** Lobi uses your existing Paseo connection to reach it.
 
-[Watch the 23-second tour](https://cdn.jsdelivr.net/gh/june-oh/paseo-local-view@8a0824036166f8e73466907f5742c8e591eef137/Lobi.mp4) · [한국어](README.ko.md) · [Install](#install) · [Full screen](#full-screen-on-your-phone) · [Changelog](CHANGELOG.md)
+**Same phone, same links**
+
+We tested on an Android emulator with all plugins off, then with only Lobi enabled. Stock Paseo could expand a list inside an HTML file. The localhost link opened in the phone browser and the connection failed. With Lobi, the same address reached the PC server and we could save an order.
+
+In the tour, a tap on the phone adds a test order. The server on the PC processes the request. A separate check on the PC confirms that the order count went from 1,284 to 1,285. No public URL or separate tunnel setup was needed.
+
+![Mobile → PC](assets/orders.png)
+
+[Watch the 60-second tour](https://cdn.jsdelivr.net/gh/june-oh/paseo-local-view@v0.3.0/Lobi.mp4) · [한국어](README.ko.md) · [Install](#install) · [Full screen](#full-screen-on-your-phone) · [Changelog](CHANGELOG.md)
 
 ## Install
 
@@ -18,11 +26,39 @@ paseo plugin add git:june-oh/paseo-local-view
 
 On each phone, open **Settings → Plugins → Lobi** and tap **Allow on this device**. If you already use Local View, the plugin ID is still `local-view`.
 
+Tap a file link in chat or select a file from the Files panel. Choose Lobi when prompted. Make it the default for formats you use often.
+
+**“File not found” again?**
+
+Stray invisible characters at the ends of a path can break a mobile chat or Markdown link. If the original path is missing, Lobi checks the corrected path in the same workspace. When the file exists, you can open it without asking for a new link.
+
+![Lobi](assets/links-fixed.png)
+
+## Documents and data
+
+Preview Word (.docx), PowerPoint (.pptx) and Excel (.xlsx). Fonts and layout can differ from the original. Scroll through Excel, CSV and TSV rows. Read JSON as written or switch to a tree. Search code and logs.
+
+![Excel](assets/office.png)
+
+**Markdown**
+
+Tick a task in the preview to change the original file on your computer immediately. If another editor changed the file, reopen it before trying again.
+
+![Markdown](assets/tasks.png)
+
+**Photos and archives**
+
+Zoom in, swipe between photos and pull down to close. Your computer converts HEIC, HEIF and TIFF previews. Browse ZIP folders and preview supported pictures and text without extracting the archive. Install Pillow for TIFF and add pillow-heif for HEIC on the host. ZIP previews support up to 5,000 entries, 2 MiB per text file and 24 MiB per picture. Audio formats include MP3, M4A, WAV and FLAC.
+
 ## Tap a link in chat
 
-In a phone browser, localhost points to the phone itself. With Lobi enabled, tapping a localhost link in Paseo reaches the development server on your computer.
+Leave the development server running on the computer. Tap its localhost link in chat.
 
 ![Tap the localhost link in Paseo to open the app on your computer](assets/localhost.png)
+
+### How does it reach my PC?
+
+A tap sends a request through the existing Paseo connection to the plugin on your computer. The plugin contacts the local server or reads the HTML file and its resources. It sends the response back over the same connection. The phone renders the page inside Paseo. Keep the computer and Paseo running. For localhost, keep the development server running too.
 
 Tap an HTML, PDF or video link and choose Lobi if asked. If you have only a path or another viewer opens, you can also type `/view weekly.html` in chat. Relative paths start in the chat’s working directory.
 
@@ -30,15 +66,13 @@ Tap an HTML, PDF or video link and choose Lobi if asked. If you have only a path
 
 Tap **Full screen** next to the address. Tap **×** in the upper right to return, or use Android Back. The page stays inside Paseo. No tunnel or VPN is required.
 
-![The Full screen button next to Browser and the resulting full-screen report](assets/full-screen.png)
-
 Switching views runs the page scripts again. Lobi tries to restore your scroll position and ordinary form fields. Passwords, file selections and JavaScript state do not carry over. If the page reports an error, tap the warning icon in the toolbar.
 
-![A PDF and a video open in Lobi on Android](assets/media.png)
+![The HTML report in full screen](assets/full-screen.png)
 
 ## Read a PDF
 
-Open a trusted local PDF with Lobi or type `/view report.pdf`. Install Poppler’s `pdfinfo` and `pdftoppm` on the computer. Lobi renders pages near the screen as images. This preview does not support password-protected files, text selection or search.
+Install Poppler’s `pdfinfo` and `pdftoppm` on the computer. Lobi renders pages near the screen. Add `pdftotext` to find pages by their embedded text. The viewer does not support OCR, text selection or password-protected PDFs.
 
 If the viewer picker stalls on a large PDF, open a small PDF first. Choose **Lobi**, check **Don't ask me again** and tap **Use**. Then reopen the large PDF.
 
@@ -48,38 +82,30 @@ Install FFmpeg (including ffprobe and the libx264 encoder) on the computer. Both
 
 Lobi uses the built-in video controls. It sends H.264 (8-bit 4:2:0) and AAC without recompressing them. FFmpeg converts other tracks on the computer.
 
-On devices with Media Source support, the player keeps a rolling buffer and requests more data as you watch. Other devices load the whole prepared MP4 before playing, up to 128 MiB. Playback starts muted where autoplay is allowed. Otherwise tap Play. Browser copies are for HTML pages. The Paseo daemon logs playback timing and transfer statistics locally without file names.
+FFmpeg splits the video into small fragments on your computer. On devices with Media Source support, playback starts before the whole file arrives. Lobi fetches upcoming fragments and clears older ones to limit memory use. Playback can still pause if the connection cannot keep up with the video bitrate.
 
-## Optional browser copy
+Devices without Media Source support download the prepared MP4 before playing it. This fallback accepts up to 128 MiB. Playback starts muted where autoplay is allowed. The Paseo daemon logs playback timing and transfer statistics locally without file names.
 
-Use **Browser** for a self-contained page you want to see in the phone’s default browser. This experimental feature sends the original document through Cloudflare. It may include embedded data and local paths. **Keep sensitive pages inside Paseo.**
+Stock Paseo offered a download for our sample MP4. Lobi played the same file. On supported devices it buffers ahead to reduce pauses when streaming large videos.
 
-<details>
-<summary>Setup and link lifetime</summary>
-
-1. Install [cloudflared](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) on the computer.
-2. Save the absolute path to the executable as one line in `~/.paseo/plugin-settings/local-view/cloudflared-path.txt`. The daemon environment variable `LOBI_CLOUDFLARED` takes precedence.
-3. Run `paseo plugin reload local-view`. Reopen the page, tap **Browser**, then **Open in browser**.
-
-The first connection can take several seconds. Anyone with the full link can claim the copy once within 60 seconds of starting the preview. A new request replaces the old link. Lobi can reuse the same session’s tunnel for 60 seconds. An open copy remains visible after the link expires.
-
-The copy may omit later edits, separate images, API responses and live updates. The limit is 4 million UTF-16 code units. If the copy has expired, reload the page in Lobi.
-
-</details>
+![Streaming a large video from a PC](assets/media.png)
 
 ## Access and limits
 
+Version 0.3.0 removes the external browser copy. You no longer need cloudflared.
+
 - Open only trusted pages. Scripts run on your phone and can request resources from your computer. Lobi blocks the Paseo daemon port and checks CORS for requests across ports.
-- File access is limited to supported web files in the page folder and, when available, the chat workspace. Lobi blocks hidden paths within those folders. Keep secrets out of web assets.
+- For HTML pages, file access is limited to supported web files in the page folder and, when available, the chat workspace. Lobi blocks hidden paths within those folders. Keep secrets out of web assets.
 - Each web asset or localhost response can be up to 24 MiB. Do not rely on stored data persisting after you close the viewer.
 - Web workers, service workers and iframes pointing to localhost are unsupported.
 
-Full screen was checked on iPhone and the Android emulator. The screenshots show sample data in Paseo on desktop and Android. The optional browser copy was also tested in Safari on iPhone.
+Full screen was checked on iPhone and the Android emulator. The comparison uses sample data on the same Android emulator.
 
 ## Credits
 
-The Paseo mark identifies the host app. The tour uses sample data, desktop and Android captures, and an original instrumental track made with Sound.
+Rebuild the bundled viewers with `npm ci`, `npm run build:office`, `npm run build:reader` and `npm run build:zip`. Third-party notices ship in [office.txt](licenses/office.txt), [reader.txt](licenses/reader.txt) and [zip.txt](licenses/zip.txt).
 
+The Paseo mark identifies the host app. The tour uses sample data, Android emulator captures, and an original instrumental track made with Sound.
 
 | Work | Author and license | What this plugin uses |
 | --- | --- | --- |

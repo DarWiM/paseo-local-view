@@ -238,6 +238,7 @@ W.addEventListener("message", function (e) {
 	if (!m || m.localView !== 1) return;
 	e.stopImmediatePropagation();
 	if (m.op === "captureView") return captureView();
+	if (m.op === "pdfPosition") return W.dispatchEvent(new CustomEvent("lobi-pdf-position",{detail:m.data}));
 	if (m.op === "restoreView") return restoreView(m.data);
 	if (m.op === "live") { var c = channels.get(m.id); if (c) c._on(m.event); return; }
 	var w = calls.get(m.id);
@@ -448,6 +449,7 @@ function start(spec, from) {
 	return W.importShim(spec, {}, from || BASE);
 }
 W.__localView = {
+	findPages: function (query) { return call("pdfFind", query); },
 	later: function (code) { whenParsed(function () { (0, eval)(code); }); },
 	module: function (o) {
 		var url = o.src ? resolve(o.src, BASE).href : BASE.split("#")[0] + (BASE.indexOf("?") < 0 ? "?" : "&") + "__localView=" + ++count;

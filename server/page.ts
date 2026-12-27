@@ -128,8 +128,7 @@ export function place(code: string) {
 	return code.replace(/\b(window|document|globalThis|self)\.location\b/g, "$1.__localViewLocation").replace(/(^|[^.\w$"'`-])location\.(?=(?:href|origin|protocol|host|hostname|port|pathname|search|hash|reload|assign|replace|toString)\b)/g, "$1__localView.at(location).").replace(WHOLE, "$1__localView.at(location)").replace(/(^|[^.\w$])import\s*\((?=\s*["'`])/g, "$1__localView.load(");
 }
 
-// Keep the browser snapshot self-contained. Only the in-app copy fetches
-// large embedded photos separately, through this page's existing session.
+// Fetch large embedded photos separately through the page's existing session.
 export function deferPictures(session: Session, html: string, url: string) {
 	session.assets = undefined;
 	if (html.length < 256000 || !/data:image\//i.test(html)) return html;

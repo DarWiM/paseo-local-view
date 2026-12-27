@@ -7,7 +7,7 @@ import { FILE_ORIGIN, type Session } from "./source";
 const run = promisify(execFile);
 let active = 0;
 
-async function poppler(tool: "pdfinfo" | "pdftoppm", args: string[]) {
+async function poppler(tool: "pdfinfo" | "pdftoppm" | "pdftotext", args: string[]) {
 	if (active >= 6) throw Error("PDF preview busy. Try again.");
 	active++;
 	try {
@@ -17,7 +17,7 @@ async function poppler(tool: "pdfinfo" | "pdftoppm", args: string[]) {
 		});
 		return stdout;
 	} catch (e) {
-		if ((e as NodeJS.ErrnoException).code === "ENOENT") throw Error("Install Poppler (pdfinfo and pdftoppm) on the Paseo computer.");
+		if ((e as NodeJS.ErrnoException).code === "ENOENT") throw Error("Install Poppler (pdfinfo, pdftoppm and pdftotext) on the Paseo computer.");
 		throw Error("Cannot open this PDF. Check that it is readable and unlocked.");
 	} finally { active--; }
 }
@@ -29,6 +29,24 @@ export async function pdfPage(session: Session, path: string) {
 	const pages = Number(/^Pages:\s+(\d+)/m.exec(summary)?.[1]);
 	if (!Number.isInteger(pages) || pages < 1 || pages > 5000) throw Error("PDF preview supports 1 to 5000 pages.");
 	const ratios = pageRatios(summary);
+	const normal=(s:string)=>s.normalize("NFC").toLowerCase().replace(/\s+/g,"");
+	let searching=false;
+	session.findPages=async query=>{
+		if(searching)throw Error("Search in progress.");
+		searching=true;
+		try{
+			const now=await stat(path);
+			if(now.size!==info.size||now.mtimeMs!==info.mtimeMs||await realpath(path)!==path)throw Error("PDF changed.");
+			const key=normal(query), hits:number[]=[];
+			for(let start=1;start<=pages;start+=250){
+				const end=Math.min(start+249,pages);
+				const result=await poppler("pdftotext",["-enc","UTF-8","-f",String(start),"-l",String(end),path,"-"]);
+				const blocks=result.toString("utf8").split("\f");
+				for(let i=0;i<=end-start;i++)if(key&&normal(blocks[i]||"").includes(key))hits.push(start+i);
+			}
+			return hits;
+		}finally{searching=false;}
+	};
 	const prefix = FILE_ORIGIN + "/.lobi/" + randomUUID() + "/";
 	const assets: NonNullable<Session["assets"]> = new Map();
 	session.assets = assets;
@@ -44,11 +62,11 @@ export async function pdfPage(session: Session, path: string) {
 			if (data[0] !== 255 || data[1] !== 216) throw Error("Cannot draw PDF page.");
 			return { type:"image/jpeg", data };
 		});
-		markup.push(`<img id="page=${i}" style="aspect-ratio:auto ${ratios.get(i) ?? "1 / 1.414"}" data-lobi-src="${url}" alt="${i} / ${pages}">`);
+		markup.push(`<img id="page=${i}" style="aspect-ratio:${ratios.get(i) ?? "1 / 1.414"}" data-lobi-src="${url}" alt="${i} / ${pages}">`);
 	}
 	return `<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>
 body{margin:0;background:#252627}img{display:block;width:100%;height:auto;max-width:1200px;margin:0 auto 8px;background:white;color:#444}
-</style></head><body>${markup.join("")}</body></html>`;
+</style></head><body>${searchBar}${markup.join("")}${searchScript}</body></html>`;
 }
 
 // Covers and spreads often have different dimensions. Reserve each page's
@@ -65,3 +83,60 @@ export function pageRatios(summary: string) {
 	}
 	return ratios;
 }
+
+const searchBar=String.raw`
+<style>
+#tools{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:4px;padding:5px 50px 5px 10px;background:#252627;color:#eee;font:13px system-ui}
+#tools input{font-size:16px;flex:1;min-width:0;border:0;border-radius:9px;background:#393a3c;color:white;padding:9px}
+#tools button{min-width:34px;height:38px;background:transparent;color:white;border:0;font-size:17px}
+#tools button:disabled{opacity:.35}img{scroll-margin-top:50px}
+</style>
+<div id="tools"><input type="search" maxlength="160"><button id="run">⌕</button><span id="counter"></span><button id="prev">↑</button><button id="next">↓</button></div>`;
+const searchScript=String.raw`<script>
+(()=>{
+ const ko=navigator.language.startsWith('ko'),get=id=>document.getElementById(id);
+ const box=document.querySelector('#tools input'),run=get('run'),counter=get('counter'),prev=get('prev'),next=get('next');
+ const pages=[...document.images];
+ let hits=[],index=0,seq=0;
+ box.placeholder=ko?'PDF 검색':'Find in PDF';run.setAttribute("aria-label",box.placeholder);
+ function current(){
+  let lo=0,hi=pages.length-1;
+  while(lo<hi){const mid=(lo+hi)>>1;if(pages[mid].getBoundingClientRect().bottom<54)lo=mid+1;else hi=mid;}
+  const rect=pages[lo].getBoundingClientRect();
+  return {page:lo,offset:Math.max(0,(48-rect.top)/Math.max(1,rect.height))};
+ }
+ function move(n){
+  if(!hits.length)return;
+  index=(n+hits.length)%hits.length;
+  counter.textContent=(index+1)+'/'+hits.length;
+  pages[hits[index]-1].scrollIntoView({block:'start'});
+ }
+ function reset(){
+  seq++;hits=[];counter.textContent='';prev.disabled=next.disabled=true;
+ }
+ box.oninput=reset;reset();
+ run.onclick=async()=>{
+  if(run.disabled)return;
+  if(hits.length)return move(index+1);
+  const q=box.value.trim();if(!q)return;
+  const mine=++seq;run.disabled=true;box.blur();counter.textContent='…';
+  try{
+   const result=await window.__localView.findPages(q);
+   if(seq!==mine)return;
+   hits=result;prev.disabled=next.disabled=hits.length<2;
+   if(hits.length)move(0);else counter.textContent=ko?'결과 없음':'No hits';
+  }catch{if(mine===seq)counter.textContent=ko?'검색 실패':'Failed';}
+  finally{run.disabled=false;}
+ };
+ box.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run.click();}};
+ prev.onclick=()=>move(index-1);next.onclick=()=>move(index+1);
+ addEventListener('lobi-pdf-position',e=>{
+  const {page,offset}=e.detail, img=pages[page];
+  if(img)requestAnimationFrame(()=>scrollBy(0,img.getBoundingClientRect().top-48+img.getBoundingClientRect().height*offset));
+ });
+ let timer;
+ addEventListener('scroll',()=>{if(!timer)timer=setTimeout(()=>{
+  timer=null;parent.postMessage({localView:1,op:'position',data:current()},'*');
+ },140);},{passive:true});
+})();
+</script>`;
