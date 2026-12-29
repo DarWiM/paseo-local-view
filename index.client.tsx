@@ -3,9 +3,9 @@ import { chatPreview } from "./client/chat-photo";
 import { repairLink } from "./shared/rpc";
 import { useRpc, useAgent, useWorkspaceLayout, type PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Platform, Pressable, View as NativeView } from "react-native";
-import { Markdown } from "@getpaseo/plugin/client/ui";
-import { photoParts, repairFileLinks } from "./client/inline-photo";
+import { View as NativeView } from "react-native";
+import { chatLinks } from "./client/chat-links";
+import { LinkSettings } from "./client/link-settings";
 import { z } from "zod";
 import { AUDIO, HTML, IMAGE, VIDEO } from "./shared/links";
 import { messages } from "./client/i18n";
@@ -28,8 +28,11 @@ export default function contribute(client: PluginClientContext) {
 	// A file tab lives in Paseo's opaque sheet. Keep the media modal in the
 	// underlying chat when available, so closing that tab reveals the real workspace.
 	const hosts = new Map<string, (path: string) => void>();
+	const open = (url:string) => client.openScreen({ screenId: "view", params: { u: url } });
+	const {stops: chatStops, useChatLinks} = chatLinks(client, hosts, open);
 	const MediaHost = (props: PluginChatFooterItemProps) => {
 		const { agentId, layout } = props;
+		useChatLinks(props.host.id);
 		const workspace = useAgent(agentId, a => a.workspaceId);
 		const [file, setFile] = useState<string>();
 		const repair = useRpc(repairLink);
@@ -144,41 +147,12 @@ export default function contribute(client: PluginClientContext) {
 		try { return client.addWorkspacePanel({ id: "page", title, icon: MARK, params: PAGE, identity: params => params.path, Component: Page }); }
 		catch (error) { console.warn("[Lobi] The page panel is not available:", error); }
 	};
-	const photos = Platform.OS === "web" ? [] : [
-		client.addTimelineRenderer({
-			kind: "inline-picture", version: 1, schema: z.object({ text: z.string() }),
-			Component: ({ agentId, item }) => {
-				const text = item.data.text;
-				const parts = useMemo(() => photoParts(text), [text]);
-				if (!parts) return <Markdown>{text}</Markdown>;
-				return <NativeView style={{ gap: 8 }}>
-					{parts.map(({ markdown, path, label }, index) => path ?
-						<Pressable key={index} accessibilityRole="imagebutton" accessibilityLabel={label}
-							onPress={() => {
-								const show = hosts.get(agentId);
-								if (show) show(path);
-								else client.openScreen({screenId: "view", params:{a:agentId, u:path}});
-							}}>
-							<NativeView pointerEvents="none"><Markdown>{markdown}</Markdown></NativeView>
-						</Pressable> : <Markdown key={index}>{markdown}</Markdown>)}
-				</NativeView>;
-			},
-		}),
-		client.addTimelineTransformer({
-			id: "inline-picture", query: { itemType: "assistant_message" },
-			transform({ item, phase }) {
-				if (phase !== "complete") return;
-				const text = repairFileLinks(item.text);
-				if (text === item.text && !photoParts(text)) return;
-				return {items:[{type:"plugin",kind:"inline-picture",version:1,data:{text}}]};
-			},
-		}),
-	];
 	const stops = [
-		...photos,
+		...chatStops,
 		client.addChatFooterItem?.({ id: "media", Component: MediaHost }),
 		client.addScreen({ id: "view", title: params => params.t || title, Component: View }),
-		catchTaps(url => client.openScreen({ screenId: "view", params: { u: url } })),
+		catchTaps(open),
+		client.addSettingsScreen({id:"links", title:messages.message("links"), icon:"Link", Component:LinkSettings}),
 		client.addSlashCommand({
 			name: "view", description: messages.message("slash"), argumentHint: messages.message("slashHint"), context: "agent",
 			onSubmit: ctx => ctx.openScreen({ screenId: "view", params: { a: ctx.agent.id, ...(ctx.args.trim() ? { u: ctx.args.trim() } : {}) } }),

@@ -36,11 +36,11 @@ test("screen readers distinguish search results from navigation",()=>{
 	assert.equal(ui.next,"Следующее совпадение");
 	assert.equal(ui.searchFolders,"Поиск в папке и подпапках");
 });
-test("Russian covers every label and placeholder", () => {
+test("translations preserve English key order and placeholders", () => {
 	assert.equal(i18n.language("ru-RU"),"ru");
 	for (const {en,ko,ru} of [i18n.resources,messages.resources]) {
 		for (const locale of [ko,ru]) {
-			assert.deepEqual(Object.keys(locale).sort(), Object.keys(en).sort());
+			assert.deepEqual(Object.keys(locale), Object.keys(en));
 			for (const key of Object.keys(en)) {
 				assert.ok(locale[key].trim());
 				assert.equal(locale[key].split("%s").length,en[key].split("%s").length);
