@@ -27,9 +27,9 @@ function Document({file,theme,params,workspaceId,layout,tab}: PluginFilePanelPro
 	const { locale, t } = useTranslation(messages);
 	const data = useFileText(file);
 	const text = data.status === "ready" ? data.text : undefined;
-	const ko = /^ko(-|$)/i.test(locale);
 	const frame = useRef<HtmlFrameHandle>(null);
-	const session = useMemo(() => ({ revision: Math.random().toString(36), text, saving: false }), [file, text]);
+	// Keep the current frame and its search state until the document reloads.
+	const session = useMemo(() => ({ locale, revision: Math.random().toString(36), text, saving: false }), [file, text]);
 	const onMessage = async (value: unknown) => {
 		const m = value as { op?: string; revision?: string; offset?: number; checked?: boolean; id?: number; target?:string; data?:unknown };
 		if(m?.revision!==session.revision)return;
@@ -75,8 +75,8 @@ function Document({file,theme,params,workspaceId,layout,tab}: PluginFilePanelPro
 		}
 	};
 	const html = useMemo(() => text === undefined || text.includes("\0") ? null :
-		readerHtml({ position:params.lineStart?undefined:lastPosition(file.path), text: session.text ?? text, revision: session.revision, ext: file.extension, colors: theme.colors, ko, line: params.lineStart, end: params.lineEnd }),
-		[session, text, file.extension, theme.colors, ko, params.lineStart, params.lineEnd]);
+		readerHtml({ position:params.lineStart?undefined:lastPosition(file.path), text: session.text ?? text, revision: session.revision, ext: file.extension, colors: theme.colors, locale: session.locale, line: params.lineStart, end: params.lineEnd }),
+		[session, text, file.extension, theme.colors, params.lineStart, params.lineEnd]);
 	if (!html) return <Text style={{ color: theme.colors.foreground, padding: 16 }}>
 		{data.status === "loading" ? t("loading") : data.status === "error" ? data.error.message : t("readerBinary")}
 	</Text>;
