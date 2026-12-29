@@ -2,7 +2,7 @@ import { useRef, useMemo, useSyncExternalStore, useCallback } from "react";
 import { Text } from "react-native";
 import { openExternalUrl, useWorkspaceLayout, useRpc, useTranslation, useFileText, type PluginFilePanelProps } from "@getpaseo/plugin/client";
 import { HtmlFrame, type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
-import { messages, useLabels } from "./i18n";
+import { messages, useLabels, errorText } from "./i18n";
 import { writeTask } from "./task-write";
 import { readerHtml } from "./reader-html";
 
@@ -78,7 +78,7 @@ function Document({file,theme,params,workspaceId,layout,tab}: PluginFilePanelPro
 		readerHtml({ position:params.lineStart?undefined:lastPosition(file.path), text: session.text ?? text, revision: session.revision, ext: file.extension, colors: theme.colors, locale: session.locale, line: params.lineStart, end: params.lineEnd }),
 		[session, text, file.extension, theme.colors, params.lineStart, params.lineEnd]);
 	if (!html) return <Text style={{ color: theme.colors.foreground, padding: 16 }}>
-		{data.status === "loading" ? t("loading") : data.status === "error" ? data.error.message : t("readerBinary")}
+		{data.status === "loading" ? t("loading") : data.status === "error" ? errorText(data.error.message,locale) : t("readerBinary")}
 	</Text>;
 	return <HtmlFrame ref={frame} onMessage={onMessage} fill scrollEnabled html={html} csp={csp} />;
 }

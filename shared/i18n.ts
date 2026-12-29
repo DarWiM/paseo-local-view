@@ -132,17 +132,84 @@ const ko: typeof en = {
 	nextPhoto: "다음 사진",
 	progress: "원본 받는 중 %s",
 };
-export const resources = { en, ko };
+const ru: typeof en = {
+	locked: "Зашифровано",
+	tooLarge: "Слишком большой",
+	listOnly: "Без предпросмотра",
+	back: "Назад",
+	reload: "Обновить",
+	searchFolders: "Поиск в папке и подпапках",
+	noEntries: "Нет элементов",
+	fileInfoError: "Не удалось прочитать сведения о файле.",
+	openError: "Не удалось открыть файл.",
+	downloadHint: "Чтобы сохранить оригинал или поделиться им, выберите «⋯» → «Скачать» в заголовке файла.",
+	preparingOriginal: "Подготовка оригинала…",
+	fileInfo: "Сведения о файле и навигация",
+	close: "Закрыть",
+	copyPath: "Скопировать путь",
+	copied: "Путь скопирован.",
+	holdCopy: "Чтобы скопировать путь, нажмите и удерживайте его.",
+	original: "Открыть оригинал",
+	share: "Сохранить оригинал или поделиться",
+	loading: "Загрузка…",
+	find: "Найти",
+	previous: "Предыдущее совпадение",
+	next: "Следующее совпадение",
+	image: "Изображение",
+	missingTask: "Не удалось найти эту задачу в файле.",
+	saving: "Сохранение…",
+	saved: "Сохранено в файле",
+	saveError: "Не удалось сохранить изменения. Откройте файл заново.",
+	parseError: "Не удалось разобрать данные. Показан исходный текст.",
+	filter: "Фильтр",
+	empty: "Файл пуст.",
+	source: "Исходный текст",
+	tree: "Дерево",
+	table: "Таблица",
+	preview: "Просмотр",
+	wrap: "Перенос строк",
+	header: "Строка заголовков",
+	rows: "Строк: %s",
+	more: "Показать ещё",
+	collapse: "Свернуть",
+	reset: "Сбросить",
+	linkError: "Не удалось открыть ссылку",
+	missingHeading: "Заголовок не найден",
+	documentError: "Не удалось показать документ. Проверьте формат и содержимое файла.",
+	imageError: "Изображение недоступно",
+	filterSheet: "Фильтр по листу",
+	findPdf: "Найти в PDF",
+	noHits: "Ничего не найдено",
+	failed: "Ошибка поиска",
+	retry: "Нажмите, чтобы повторить",
+	mediaError: "Не удалось открыть файл.",
+	preparingAudio: "Подготовка аудио…",
+	preparingVideo: "Подготовка видео…",
+	loadingAudio: "Загрузка аудио…",
+	loadingVideo: "Загрузка видео…",
+	streamingError: "Не удалось включить потоковое воспроизведение, а для полной загрузки файл слишком большой.",
+	reopen: "Откройте файл заново, чтобы повторить попытку.",
+	playbackError: "Не удалось воспроизвести файл.",
+	over: "Файл больше %s",
+	decimal: ",", bytes: "Б", kib: "КБ", mib: "МБ", gib: "ГБ", mbps: "Мбит/с",
+	archiveKiB: "КБ", archiveMiB: "МБ",
+	full: "На весь экран",
+	shrink: "Выйти из полноэкранного режима",
+	prevPhoto: "Предыдущее фото",
+	nextPhoto: "Следующее фото",
+	progress: "Загрузка: %s",
+};
+export const resources = { en, ko, ru };
 export function language(locale: string) {
 	const base = locale.toLowerCase().split(/[-_]/)[0];
-	return base === "ko" ? base : "en";
+	return base === "ko" || base === "ru" ? base : "en";
 }
 export const labels = (locale: string) => resources[language(locale)];
 
 export function fileSize(bytes: number, locale: string, source: "file" | "archive") {
 	const ui = labels(locale);
 	if (bytes < 1024) return `${bytes} ${ui.bytes}`;
-	const archive = source === "archive";
+	const archive = source === "archive" && language(locale) !== "ru";
 	const units = archive ? [ui.archiveKiB, ui.archiveMiB] : [ui.kib, ui.mib, ui.gib];
 	let value = bytes / 1024, index = 0;
 	while (value >= 1024 && index < units.length - 1) {

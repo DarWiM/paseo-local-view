@@ -4,7 +4,7 @@ import {View,Pressable,FlatList,Text,ActivityIndicator} from "react-native";
 import {useRpc,useTranslation,type PluginClientContext,type PluginFilePanelProps} from "@getpaseo/plugin/client";
 import {HtmlFrame,TextInput} from "@getpaseo/plugin/client/ui";
 import {archive,type ArchiveItem} from "../shared/archive";
-import {messages} from "./i18n";
+import {messages,errorText} from "./i18n";
 import {Viewer} from "./viewer";
 import {more} from "../shared/rpc";
 import {readerHtml} from "./reader-html";
@@ -78,7 +78,7 @@ function Browser(props:Props){
 			<Text numberOfLines={1} ellipsizeMode="middle" style={{flex:1,color:colors.foreground,fontWeight:"600"}}>{photo||preview?.name||folder||file.name}</Text>
 			{busy?<ActivityIndicator/>:<Pressable hitSlop={8} onPress={()=>setRevision(n=>n+1)}><Text style={{color:colors.accent}}>{ui.reload}</Text></Pressable>}
 		</View>
-		{!!error&&<Text style={{padding:12,color:colors.statusDanger}}>{error}</Text>}
+		{!!error&&<Text style={{padding:12,color:colors.statusDanger}}>{errorText(error,locale)}</Text>}
 		{photo?<Viewer {...props} params={{u:photo}} archivePhoto={{path:file.path,version:version.current}}
 			exit={{shown:()=>true,go:()=>setPhoto(undefined)}}/>:preview?
 			<HtmlFrame fill scrollEnabled html={preview.html} csp={{connectDomains:[],resourceDomains:[]}}/>:
